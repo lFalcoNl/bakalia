@@ -1,9 +1,19 @@
 # .github/workflows/keep-awake.yml
 name: Keep Render Awake
 
+# Render's free plan gives 750 instance hours a month, so the backend
+# can't stay awake 24/7 alongside other usage. This pings it only during
+# the busiest 10 hours: 10:00–20:00 Kyiv time.
+#
+# GitHub cron runs in UTC. Kyiv is UTC+2 in winter (EET), UTC+3 in summer (EEST).
+#   Winter: hours 8-17 UTC  = 10:00–19:50 Kyiv (current setting)
+#   Summer: change to 7-16 to keep the same local window.
+# After the last ping Render keeps the service up ~15 more minutes, then it sleeps.
+
 on:
   schedule:
-    - cron: '*/10 * * * *'  # runs every 10 minutes
+    - cron: '*/10 8-17 * * *'
+  workflow_dispatch:
 
 jobs:
   ping-render:
@@ -11,6 +21,6 @@ jobs:
     steps:
       - name: Ping Render backend
         run: |
-          curl -fsS https://bakalia.onrender.com/api \
+          curl -fsS --max-time 90 https://bakalia.onrender.com/api \
             && echo "🟢 Render is awake" \
             || echo "⚠️ Ping failed"
