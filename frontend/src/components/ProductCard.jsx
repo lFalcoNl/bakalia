@@ -7,7 +7,7 @@ import { useNotification } from '../context/NotificationContext'
 import CollapsibleText from './CollapsibleText'
 import { FiShoppingBag, FiRotateCw, FiCheck, FiX } from 'react-icons/fi'
 import { Stepper, spring } from './ui'
-import { hasBulkPrice as hasBulk, bulkApplies, unitPrice, lineTotal } from '../utils/pricing'
+import { hasBulkPrice as hasBulk, bulkApplies, unitPrice, lineTotal, roundMoney } from '../utils/pricing'
 
 export default function ProductCard({ product, layout = 'tile' }) {
   const minOrder = product.minOrder || 1
@@ -123,6 +123,10 @@ export default function ProductCard({ product, layout = 'tile' }) {
     ? Math.round((1 - product.wholesalePrice / product.price) * 100)
     : 0
   const lineSum = lineTotal(displayPrice, safeQty)
+  // Money saved on this quantity once the lower price applies
+  const savings = isBulkActive
+    ? roundMoney(lineTotal(product.price, safeQty) - lineTotal(product.wholesalePrice, safeQty))
+    : 0
 
   // One tap on the lower price sets the quantity that unlocks it
   const pickTier = qty => setQuantity(Math.max(minOrder, qty))
@@ -150,18 +154,17 @@ export default function ProductCard({ product, layout = 'tile' }) {
           type="button"
           onClick={() => !isBulkActive && pickTier(product.wholesaleMinQty)}
           aria-label={isBulkActive
-            ? `Нижча ціна ${product.wholesalePrice} ₴ діє`
+            ? `Нижча ціна діє, економія ${savings} ₴`
             : `Встановити ${product.wholesaleMinQty} шт за ціною ${product.wholesalePrice} ₴`}
           className="flex-1 min-w-0 pr-4 flex flex-col items-start text-left active:opacity-60 transition-opacity"
         >
           <span className={`flex items-end ${numRow}`}>
             <span className={`font-bold tabular leading-none tracking-tight transition-colors duration-300 ${isBulkActive ? 'text-tint' : 'text-sys-red'} ${lowSize}`}>
-              {product.wholesalePrice}<span className="text-[0.6em] ml-0.5">₴</span>
+              {isBulkActive ? `−${savings}` : product.wholesalePrice}<span className="text-[0.6em] ml-0.5">₴</span>
             </span>
           </span>
           <span className={`mt-1.5 h-[18px] flex items-center gap-1 text-footnote font-semibold tabular transition-colors duration-300 ${isBulkActive ? 'text-tint' : 'text-sys-red'}`}>
-            {isBulkActive && <FiCheck size={13} strokeWidth={3} />}
-            від {product.wholesaleMinQty} шт
+            {isBulkActive ? <><FiCheck size={13} strokeWidth={3} /> економія</> : <>від {product.wholesaleMinQty} шт</>}
           </span>
         </button>
       )}
@@ -200,7 +203,7 @@ export default function ProductCard({ product, layout = 'tile' }) {
         </div>
         <p className={`mt-1.5 flex items-center gap-1 text-footnote font-semibold tabular transition-colors duration-300 ${isBulkActive ? 'text-tint' : 'text-sys-red'}`}>
           {isBulkActive
-            ? <><FiCheck size={13} strokeWidth={3} /> Нижча ціна діє</>
+            ? <><FiCheck size={13} strokeWidth={3} /> Нижча ціна від {product.wholesaleMinQty} шт діє</>
             : <>Ще {remainingToBulk} шт до ціни {product.wholesalePrice} ₴</>}
         </p>
       </div>
