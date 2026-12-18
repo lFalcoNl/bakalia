@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { NavLink } from 'react-router-dom'
+import { FiChevronRight } from 'react-icons/fi'
 
 const MIN_DELAY = 200
 const MAX_WAIT = 2000
@@ -92,6 +93,38 @@ export default function CategoryCard({ category, index = 0 }) {
                     </div>
                 )}
             </div>
+        </NavLink>
+    )
+}
+
+/* Compact row for the list view: photo, full name, chevron */
+export function CategoryRow({ category, index = 0 }) {
+    const [loaded, setLoaded] = useState(false)
+    const [failed, setFailed] = useState(false)
+
+    return (
+        <NavLink
+            to={`/category/${category.slug}`}
+            className="group flex items-center gap-3 h-full min-h-[76px] p-2.5 pr-3 rounded-2xl bg-white shadow-card transition-[transform,box-shadow] duration-300 ease-ios-out hover:shadow-lift active:scale-[0.98] active:duration-150"
+        >
+            <div className="relative w-14 h-14 flex-shrink-0 rounded-xl overflow-hidden bg-fill">
+                {!loaded && !failed && (
+                    <div className="absolute inset-0 bg-gradient-to-r from-black/[0.04] via-black/[0.08] to-black/[0.04] bg-[length:200%_100%] animate-shimmer" />
+                )}
+                {!failed && (
+                    <img
+                        src={category.image}
+                        alt=""
+                        loading={index < 10 ? 'eager' : 'lazy'}
+                        decoding="async"
+                        onLoad={() => setLoaded(true)}
+                        onError={() => setFailed(true)}
+                        className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
+                    />
+                )}
+            </div>
+            <span className="flex-1 min-w-0 text-headline text-label leading-snug">{category.name}</span>
+            <FiChevronRight size={20} className="flex-shrink-0 text-label-tertiary transition-transform duration-200 group-hover:translate-x-0.5" aria-hidden="true" />
         </NavLink>
     )
 }

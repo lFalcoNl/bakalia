@@ -18,6 +18,7 @@ import {
   FiImage,
 } from 'react-icons/fi'
 import { useConfirm } from '../hooks/useConfirm'
+import { formatMoney } from '../utils/pricing'
 import { PageHeader, Spinner, SearchField, Button, IconButton, SortTh, EmptyState, plural, spring, listVariants, itemVariants } from '../components/ui'
 
 export default function AdminProductsPage() {
@@ -195,12 +196,6 @@ export default function AdminProductsPage() {
         : { key, direction: 'asc' }
     )
   }
-  const getSortIndicator = key =>
-    sortConfig.key === key
-      ? sortConfig.direction === 'asc'
-        ? ' ▲'
-        : ' ▼'
-      : ''
   const sortedProducts = useMemo(() => {
     const arr = [...products]
     arr.sort((a, b) => {
@@ -567,7 +562,7 @@ export default function AdminProductsPage() {
                             onChange={handleEditChange}
                             className="field field-sm w-24 text-right"
                           />
-                        ) : `${p.price} ₴`}
+                        ) : `${formatMoney(p.price)} ₴`}
                       </td>
                       <td className="px-3 py-2 text-center tabular">
                         {isEditing ? (
@@ -593,7 +588,7 @@ export default function AdminProductsPage() {
                             placeholder="опт ціна"
                             className="field field-sm w-24 text-right"
                           />
-                        ) : (p.wholesalePrice ? `${p.wholesalePrice} ₴` : dash)}
+                        ) : (p.wholesalePrice ? `${formatMoney(p.wholesalePrice)} ₴` : dash)}
                       </td>
                       {/* ✅ ОПТ К.СТЬ */}
                       <td className="px-3 py-2 text-center tabular">
@@ -673,9 +668,9 @@ export default function AdminProductsPage() {
                     </div>
                   ) : (
                     <dl className="mt-3 grid grid-cols-4 gap-2 text-center">
-                      <div className="rounded-xl bg-grouped py-1.5"><dt className="text-caption text-label-secondary">Ціна</dt><dd className="text-subhead font-semibold tabular">{p.price}</dd></div>
+                      <div className="rounded-xl bg-grouped py-1.5"><dt className="text-caption text-label-secondary">Ціна</dt><dd className="text-subhead font-semibold tabular">{formatMoney(p.price)}</dd></div>
                       <div className="rounded-xl bg-grouped py-1.5"><dt className="text-caption text-label-secondary">Мін.</dt><dd className="text-subhead tabular">{p.minOrder}</dd></div>
-                      <div className="rounded-xl bg-grouped py-1.5"><dt className="text-caption text-label-secondary">Опт</dt><dd className="text-subhead tabular text-gold">{p.wholesalePrice || <span className="text-label-tertiary">немає</span>}</dd></div>
+                      <div className="rounded-xl bg-grouped py-1.5"><dt className="text-caption text-label-secondary">Опт</dt><dd className="text-subhead tabular text-gold">{(p.wholesalePrice && formatMoney(p.wholesalePrice)) || <span className="text-label-tertiary">немає</span>}</dd></div>
                       <div className="rounded-xl bg-grouped py-1.5"><dt className="text-caption text-label-secondary">Від</dt><dd className="text-subhead tabular">{p.wholesaleMinQty || <span className="text-label-tertiary">немає</span>}</dd></div>
                     </dl>
                   )}

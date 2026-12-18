@@ -6,7 +6,7 @@ import React, {
   useState
 } from 'react'
 
-import { unitPrice, sumLines } from '../utils/pricing'
+import { unitPrice, sumLines, clampQty } from '../utils/pricing'
 
 const CartContext = createContext()
 
@@ -14,11 +14,15 @@ export const CartProvider = ({ children }) => {
   const [cart, setCart] = useState(() => {
     try {
       const stored = JSON.parse(localStorage.getItem('cart'))
+      // Saved carts from older versions may hold anything: keep only real
+      // products and bring quantities into the allowed range
       return Array.isArray(stored)
-        ? stored.map(item => ({
-            ...item,
-            quantity: Number(item.quantity) || 0
-          }))
+        ? stored
+            .filter(item => (item?.product ?? item?.productId)?._id)
+            .map(item => ({
+              ...item,
+              quantity: clampQty(item.quantity, (item.product ?? item.productId).minOrder || 1)
+            }))
         : []
     } catch {
       return []
@@ -36,7 +40,7 @@ export const CartProvider = ({ children }) => {
   /* -------------------- actions -------------------- */
   const addItem = (product, quantity = 1) => {
     setCart(prev => {
-      const qty = Math.max(Number(quantity) || 0, product.minOrder || 1)
+      const qty = clampQty(quantity, product.minOrder || 1)
       const id = product._id
 
       const idx = prev.findIndex(
@@ -47,7 +51,7 @@ export const CartProvider = ({ children }) => {
         const updated = [...prev]
         updated[idx] = {
           ...updated[idx],
-          quantity: updated[idx].quantity + qty
+          quantity: clampQty(updated[idx].quantity + qty, product.minOrder || 1)
         }
         return updated
       }
@@ -57,12 +61,10 @@ export const CartProvider = ({ children }) => {
   }
 
   const updateItem = (productId, quantity) => {
-    const qty = Number(quantity) || 0
-
     setCart(prev =>
       prev.map(item =>
         (item.product?._id ?? item.productId?._id) === productId
-          ? { ...item, quantity: qty }
+          ? { ...item, quantity: clampQty(quantity, (item.product ?? item.productId).minOrder || 1) }
           : item
       )
     )

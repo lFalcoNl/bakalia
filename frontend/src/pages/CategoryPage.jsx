@@ -1,6 +1,6 @@
 // frontend/src/pages/CategoryPage.jsx
 import React, { useState, useEffect, useCallback } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import api from '../api/api'
 import { useNotification } from '../context/NotificationContext'
@@ -12,7 +12,6 @@ import { FiSearch } from 'react-icons/fi'
 
 export default function CategoryPage() {
     const { category: slug } = useParams()
-    const navigate = useNavigate()
     const { addNotification } = useNotification()
 
     const [products, setProducts] = useState([])
@@ -45,9 +44,10 @@ export default function CategoryPage() {
         }
     }, [slug, addNotification])
 
+    const hasCategory = !!currentCategory
     useEffect(() => {
-        if (currentCategory) fetchProducts()
-    }, [fetchProducts, !!currentCategory])
+        if (hasCategory) fetchProducts()
+    }, [fetchProducts, hasCategory])
 
     if (!currentCategory) {
         return (

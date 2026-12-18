@@ -18,8 +18,14 @@ import {
   FiTrash2,
 } from 'react-icons/fi'
 import { useConfirm } from '../hooks/useConfirm'
-import { lineTotal, sumLines, roundMoney } from '../utils/pricing'
-import { PageHeader, Spinner, SearchField, IconButton, Pill, EmptyState, SegmentedControl, orderStatusTone, plural, spring, listVariants, itemVariants } from '../components/ui'
+import { lineTotal, sumLines, formatMoney } from '../utils/pricing'
+import { PageHeader, Spinner, SearchField, IconButton, Pill, EmptyState, SegmentedControl, plural, spring, listVariants, itemVariants } from '../components/ui'
+
+const statuses = [
+  { value: 'new', label: 'Нове' },
+  { value: 'processing', label: 'В обробці' },
+  { value: 'done', label: 'Виконано' },
+]
 
 export default function AdminOrdersPage() {
   const { user } = useContext(AuthContext)
@@ -52,11 +58,6 @@ export default function AdminOrdersPage() {
   const computeTotal = order =>
     sumLines(order.products.map(p => ({ price: p.price ?? 0, quantity: p.quantity })))
 
-  const statuses = [
-    { value: 'new', label: 'Нове' },
-    { value: 'processing', label: 'В обробці' },
-    { value: 'done', label: 'Виконано' },
-  ]
 
 
   const fetchOrders = useCallback(async () => {
@@ -116,13 +117,6 @@ export default function AdminOrdersPage() {
         ? { key, direction: prev.direction === 'asc' ? 'desc' : 'asc' }
         : { key, direction: 'asc' }
     )
-  const getSortIndicator = key =>
-    sortConfig.key === key
-      ? sortConfig.direction === 'asc'
-        ? ' ▲'
-        : ' ▼'
-      : ''
-
   const sortedOrders = useMemo(() => {
     const arr = [...orders]
     const factor = sortConfig.direction === 'asc' ? 1 : -1
@@ -165,7 +159,7 @@ export default function AdminOrdersPage() {
         (p.name ?? '').toLowerCase().includes(term)
       )
     })
-  }, [searchTerm, sortedOrders, statuses])
+  }, [searchTerm, sortedOrders])
 
   const totalOrders = filteredOrders.length
 
@@ -179,7 +173,6 @@ export default function AdminOrdersPage() {
     { key: 'status', label: 'Статус' },
   ]
   const anyExpanded = Object.values(expandedOrders).some(Boolean)
-  const statusTone = s => orderStatusTone[s] || 'gray'
   const statusSelectTone = {
     new: 'text-[#C93400] bg-[rgba(255,149,0,0.12)]',
     processing: 'text-sys-blue bg-[rgba(0,122,255,0.10)]',
@@ -273,7 +266,7 @@ export default function AdminOrdersPage() {
                   </div>
 
                   <div className="text-right lg:order-none">
-                    <p className="text-headline tabular">{total} ₴</p>
+                    <p className="text-headline tabular">{formatMoney(total)} ₴</p>
                     <p className="text-caption text-label-secondary">{o.products.length} {plural(o.products.length, 'товар', 'товари', 'товарів')}</p>
                   </div>
 
@@ -336,9 +329,9 @@ export default function AdminOrdersPage() {
                               {p.name}
                             </span>
                             <div className="text-right whitespace-nowrap">
-                              <div className="text-subhead font-medium tabular">{computeSubtotal(p)} ₴</div>
+                              <div className="text-subhead font-medium tabular">{formatMoney(computeSubtotal(p))} ₴</div>
                               <div className="text-caption text-label-secondary tabular">
-                                {p.quantity} × {roundMoney(p.price ?? 0)} ₴
+                                {p.quantity} × {formatMoney(p.price ?? 0)} ₴
                               </div>
                             </div>
                             <IconButton size="sm" label="Видалити товар із замовлення" tone="red" onClick={() => removeItem(o._id, p.productId)}>
@@ -349,7 +342,7 @@ export default function AdminOrdersPage() {
                       </ul>
                       <div className="px-4 py-3 hairline-t bg-grouped/60 flex justify-between items-baseline">
                         <span className="text-subhead text-label-secondary">Всього</span>
-                        <span className="text-headline tabular">{total} ₴</span>
+                        <span className="text-headline tabular">{formatMoney(total)} ₴</span>
                       </div>
                     </motion.div>
                   )}

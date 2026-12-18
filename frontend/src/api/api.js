@@ -1,3 +1,4 @@
+/* global __BACKEND_URL__ */
 import axios from 'axios'
 import { notify } from '../utils/notificationService'
 

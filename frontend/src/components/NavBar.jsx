@@ -231,14 +231,28 @@ function GlassTabBar({ links, bounce }) {
     window.addEventListener('pointercancel', end)
   }
 
+  // Full words, never "Замовле…": shrink a label that does not fit its tab
+  useEffect(() => {
+    const list = listRef.current
+    if (!list || compact) return
+    const fit = () => list.querySelectorAll('[data-tab-label]').forEach(el => {
+      el.style.fontSize = ''
+      for (let px = 10; px >= 8 && el.scrollWidth > el.clientWidth + 0.5; px -= 0.5) el.style.fontSize = px + 'px'
+    })
+    const raf = requestAnimationFrame(fit)
+    const ro = new ResizeObserver(fit)
+    ro.observe(list)
+    return () => { cancelAnimationFrame(raf); ro.disconnect() }
+  }, [n, compact])
+
   return (
     <div
-      className="lg:hidden fixed inset-x-0 z-50 flex justify-center px-4 pointer-events-none print:hidden"
+      className={`lg:hidden fixed inset-x-0 z-50 flex justify-center ${n >= 5 ? 'px-2' : 'px-4'} pointer-events-none print:hidden`}
       style={{ bottom: 'var(--tabbar-offset)' }}
     >
       <motion.nav
         aria-label="Навігація"
-        className="liquid-glass pointer-events-auto rounded-full w-full max-w-[440px]"
+        className={`liquid-glass pointer-events-auto rounded-full w-full ${n >= 5 ? 'max-w-[480px]' : 'max-w-[440px]'}`}
         animate={{ height: compact ? 50 : 64, scale: compact ? 0.94 : 1, y: compact ? 4 : 0 }}
         transition={{ type: 'spring', stiffness: 380, damping: 32 }}
         style={{ originY: 1 }}
@@ -274,6 +288,7 @@ function GlassTabBar({ links, bounce }) {
                   end={end}
                   draggable={false}
                   aria-current={i === activeIndex ? 'page' : undefined}
+                  aria-label={to === '/cart' && badge ? `${label}, товарів: ${badge}` : label}
                   className="flex flex-col items-center justify-center h-full rounded-full outline-offset-[-2px]"
                 >
                   <motion.span
@@ -292,7 +307,8 @@ function GlassTabBar({ links, bounce }) {
                         animate={{ opacity: 1, height: 'auto' }}
                         exit={{ opacity: 0, height: 0 }}
                         transition={{ duration: 0.18 }}
-                        className={`block max-w-full truncate px-1 pt-[3px] text-[10px] leading-[12px] font-semibold tracking-[0.1px] transition-colors duration-200 ${lit ? 'text-tint' : 'text-label'}`}
+                        data-tab-label
+                        className={`block max-w-full whitespace-nowrap overflow-hidden pt-[3px] leading-[12px] font-semibold transition-colors duration-200 ${n >= 5 ? 'text-[10px] tracking-[-0.2px]' : 'text-[10px] tracking-[0.1px] px-1'} ${lit ? 'text-tint' : 'text-label'}`}
                       >
                         {label}
                       </motion.span>

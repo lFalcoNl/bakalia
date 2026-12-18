@@ -181,14 +181,15 @@ export function SearchField({ value, onChange, placeholder = 'Пошук', class
 
 /* ---------------- Stepper (quantity) ---------------- */
 // Presentational only: the parent owns value and the rules.
-export function Stepper({ value, onDecrement, onIncrement, onChange, onBlur, min, size = 'md', label = 'Кількість' }) {
+export function Stepper({ value, onDecrement, onIncrement, onChange, onBlur, min, size = 'md', label = 'Кількість', disabled = false }) {
   const h = size === 'sm' ? 'h-9' : size === 'lg' ? 'h-11' : 'h-10'
   const w = size === 'sm' ? 'w-9' : size === 'lg' ? 'w-11' : 'w-10'
   return (
-    <div className={cx('inline-flex items-center rounded-full bg-fill', h)} role="group" aria-label={label}>
+    <div className={cx('inline-flex items-center rounded-full bg-fill', h, disabled && 'opacity-40 pointer-events-none')} role="group" aria-label={label} aria-disabled={disabled || undefined}>
       <motion.button
         type="button"
         onClick={onDecrement}
+        disabled={disabled}
         whileTap={{ scale: 0.85 }}
         transition={spring}
         aria-label="Зменшити"
@@ -204,12 +205,15 @@ export function Stepper({ value, onDecrement, onIncrement, onChange, onBlur, min
         value={value}
         onChange={onChange}
         onBlur={onBlur}
+        disabled={disabled}
         aria-label={label}
-        className="w-11 h-full bg-transparent text-center text-headline tabular outline-none"
+        style={{ width: `${Math.max(2, String(value ?? '').length) + 1.4}ch` }}
+        className="min-w-[2.75rem] h-full bg-transparent text-center text-headline tabular outline-none"
       />
       <motion.button
         type="button"
         onClick={onIncrement}
+        disabled={disabled}
         whileTap={{ scale: 0.85 }}
         transition={spring}
         aria-label="Збільшити"

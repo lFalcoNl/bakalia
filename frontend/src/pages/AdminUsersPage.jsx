@@ -1,5 +1,5 @@
 // frontend/src/pages/AdminUsersPage.jsx
-import React, { useState, useEffect, useMemo } from 'react'
+import React, { useState, useEffect, useMemo, useCallback } from 'react'
 import { motion } from 'framer-motion'
 import api from '../api/api'
 import { useNotification } from '../context/NotificationContext'
@@ -17,7 +17,7 @@ export default function AdminUsersPage() {
   const { addNotification } = useNotification()
   const [confirm, ConfirmUI] = useConfirm()
 
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     setRefreshing(true)
     try {
       const { data } = await api.get('/users')
@@ -28,9 +28,9 @@ export default function AdminUsersPage() {
       setRefreshing(false)
       setLoading(false)
     }
-  }
+  }, [addNotification])
 
-  useEffect(() => { fetchUsers() }, [])
+  useEffect(() => { fetchUsers() }, [fetchUsers])
 
   const computeDays = u =>
     u.role === 'admin'
@@ -77,11 +77,6 @@ export default function AdminUsersPage() {
           ? 'descending'
           : 'ascending'
     }))
-  const getSortIndicator = key =>
-    sortConfig.key === key
-      ? sortConfig.direction === 'ascending' ? ' ▲' : ' ▼'
-      : ''
-
   const approveUser = async id => {
     try {
       const { data } = await api.patch(`/users/${id}/approve`)

@@ -45,7 +45,7 @@ export default function AlertModal({
                     exit={{ opacity: 0 }}
                     transition={{ duration: 0.2 }}
                 >
-                    <div className="absolute inset-0 bg-black/30" onClick={onClose} />
+                    <div className="absolute inset-0 bg-black/30" onClick={onClose} aria-hidden="true" />
                     <motion.div
                         className="relative w-full max-w-[300px] rounded-[14px] overflow-hidden material-thick shadow-lift text-center"
                         initial={{ scale: 1.12, opacity: 0 }}

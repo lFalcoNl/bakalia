@@ -7,7 +7,7 @@ import { useNotification } from '../context/NotificationContext'
 import CollapsibleText from './CollapsibleText'
 import { FiShoppingBag, FiRotateCw, FiCheck, FiX } from 'react-icons/fi'
 import { Stepper, spring } from './ui'
-import { hasBulkPrice as hasBulk, bulkApplies, unitPrice, lineTotal, roundMoney } from '../utils/pricing'
+import { hasBulkPrice as hasBulk, bulkApplies, unitPrice, lineTotal, roundMoney, formatMoney, clampQty, MAX_QTY } from '../utils/pricing'
 
 export default function ProductCard({ product, layout = 'tile' }) {
   const minOrder = product.minOrder || 1
@@ -51,7 +51,7 @@ export default function ProductCard({ product, layout = 'tile' }) {
   const inSync = !!existing && safeQty === existing.quantity
 
   const changeQty = delta =>
-    setQuantity(prev => Math.max(minOrder, (prev || 0) + delta))
+    setQuantity(prev => clampQty((prev || 0) + delta, minOrder))
 
   const handleAddToCart = () => {
     if (!user) {
@@ -129,11 +129,16 @@ export default function ProductCard({ product, layout = 'tile' }) {
     : 0
 
   // One tap on the lower price sets the quantity that unlocks it
-  const pickTier = qty => setQuantity(Math.max(minOrder, qty))
+  const pickTier = qty => setQuantity(clampQty(qty, minOrder))
 
   // Prices: two equal columns on one line. Current price left (green, biggest),
   // lower price right (red, green once it applies). No panels, no bars.
-  const bigSize = isTile ? 'text-[38px]' : 'text-[30px]'
+  // Both prices share one size, picked so the longest one fits the column
+  const leftText = hasBulkPrice ? (isBulkActive ? `−${formatMoney(savings)}` : formatMoney(product.wholesalePrice)) : ''
+  const rightText = formatMoney(displayPrice)
+  const longest = Math.max(leftText.length, rightText.length + (isBulkActive ? 3 : 0), hasBulkPrice ? 0 : rightText.length - 3)
+  const sizes = isTile ? ['text-[38px]', 'text-[30px]', 'text-[24px]', 'text-[20px]'] : ['text-[30px]', 'text-[25px]', 'text-[21px]', 'text-[18px]']
+  const bigSize = sizes[longest <= 5 ? 0 : longest <= 7 ? 1 : longest <= 9 ? 2 : 3]
   const lowSize = bigSize
   const numRow = isTile ? 'h-[38px]' : 'h-[30px]'
   const bulkProgress = hasBulkPrice ? Math.min(1, safeQty / product.wholesaleMinQty) : 0
@@ -154,13 +159,13 @@ export default function ProductCard({ product, layout = 'tile' }) {
           type="button"
           onClick={() => !isBulkActive && pickTier(product.wholesaleMinQty)}
           aria-label={isBulkActive
-            ? `Нижча ціна діє, економія ${savings} ₴`
-            : `Встановити ${product.wholesaleMinQty} шт за ціною ${product.wholesalePrice} ₴`}
+            ? `Нижча ціна діє, економія ${formatMoney(savings)} ₴`
+            : `Встановити ${product.wholesaleMinQty} шт за ціною ${formatMoney(product.wholesalePrice)} ₴`}
           className="flex-1 min-w-0 pr-4 flex flex-col items-start text-left active:opacity-60 transition-opacity"
         >
           <span className={`flex items-end ${numRow}`}>
-            <span className={`font-bold tabular leading-none tracking-tight transition-colors duration-300 ${isBulkActive ? 'text-tint' : 'text-sys-red'} ${lowSize}`}>
-              {isBulkActive ? `−${savings}` : product.wholesalePrice}<span className="text-[0.6em] ml-0.5">₴</span>
+            <span className={`font-bold tabular leading-none tracking-tight whitespace-nowrap transition-colors duration-300 ${isBulkActive ? 'text-tint' : 'text-sys-red'} ${lowSize}`}>
+              {leftText}<span className="text-[0.6em] ml-0.5">₴</span>
             </span>
           </span>
           <span className={`mt-1.5 h-[18px] flex items-center gap-1 text-footnote font-semibold tabular transition-colors duration-300 ${isBulkActive ? 'text-tint' : 'text-sys-red'}`}>
@@ -171,17 +176,17 @@ export default function ProductCard({ product, layout = 'tile' }) {
       <div className={`flex-1 min-w-0 flex flex-col ${hasBulkPrice ? 'pl-4 border-l border-black/[0.08]' : ''} items-end text-right}`}>
         <div className={`flex items-end gap-1.5 ${numRow}`}>
           {isBulkActive && (
-            <span className="text-subhead text-label-tertiary line-through tabular leading-none mb-0.5">{product.price} ₴</span>
+            <span className="text-subhead text-label-tertiary line-through tabular leading-none mb-0.5 whitespace-nowrap">{formatMoney(product.price)} ₴</span>
           )}
           <motion.span
             key={displayPrice}
             initial={{ opacity: 0.4, scale: 0.94 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={spring}
-            className={`font-bold tabular leading-none tracking-tight text-tint ${bigSize}`}
+            className={`font-bold tabular leading-none tracking-tight whitespace-nowrap text-tint ${bigSize}`}
             style={{ transformOrigin: 'right bottom' }}
           >
-            {displayPrice}<span className="text-[0.6em] ml-0.5">₴</span>
+            {rightText}<span className="text-[0.6em] ml-0.5">₴</span>
           </motion.span>
         </div>
         <p className="mt-1.5 h-[18px] flex items-center text-footnote text-label-secondary">за шт</p>
@@ -204,7 +209,7 @@ export default function ProductCard({ product, layout = 'tile' }) {
         <p className={`mt-1.5 flex items-center gap-1 text-footnote font-semibold tabular transition-colors duration-300 ${isBulkActive ? 'text-tint' : 'text-sys-red'}`}>
           {isBulkActive
             ? <><FiCheck size={13} strokeWidth={3} /> Нижча ціна від {product.wholesaleMinQty} шт діє</>
-            : <>Ще {remainingToBulk} шт до ціни {product.wholesalePrice} ₴</>}
+            : <>Ще {remainingToBulk} шт до ціни {formatMoney(product.wholesalePrice)} ₴</>}
         </p>
       </div>
     )}
@@ -229,6 +234,7 @@ export default function ProductCard({ product, layout = 'tile' }) {
     <div className="flex items-center gap-2">
       <Stepper
         size={isTile ? 'lg' : 'md'}
+        disabled={outOfStock}
         value={quantity}
         min={minOrder}
         onDecrement={() => changeQty(-1)}
@@ -236,7 +242,10 @@ export default function ProductCard({ product, layout = 'tile' }) {
         onChange={e => {
           const v = e.target.value
           if (v === '') setQuantity('')
-          else if (/^\d+$/.test(v)) setQuantity(+v)
+          else if (/^\d+$/.test(v)) {
+            if (+v > MAX_QTY) addNotification(`Максимум ${MAX_QTY} шт одного товару`)
+            setQuantity(Math.min(+v, MAX_QTY))
+          }
         }}
         onBlur={() => quantity === '' && setQuantity(minOrder)}
       />
@@ -283,7 +292,7 @@ export default function ProductCard({ product, layout = 'tile' }) {
               </span>
             </span>
           {!outOfStock && safeQty > 0 && (
-            <span className="mt-1 text-caption font-medium tabular opacity-75 truncate max-w-full">{lineSum} ₴</span>
+            <span className="mt-1 text-caption font-medium tabular opacity-75 truncate max-w-full">{formatMoney(lineSum)} ₴</span>
           )}
         </span>
       </motion.button>

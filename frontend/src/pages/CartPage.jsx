@@ -7,9 +7,9 @@ import { useNotification } from '../context/NotificationContext'
 import api from '../api/api'
 import { useNavigate } from 'react-router-dom'
 import dayjs from 'dayjs'
-import { FiTrash2, FiShoppingBag } from 'react-icons/fi'
+import { FiTrash2, FiShoppingBag, FiCheck } from 'react-icons/fi'
 import { useConfirm } from '../hooks/useConfirm.jsx'
-import { unitPrice, bulkApplies, hasBulkPrice, lineTotal, sumLines, roundMoney } from '../utils/pricing'
+import { unitPrice, bulkApplies, hasBulkPrice, lineTotal, sumLines, roundMoney, formatMoney, MAX_QTY } from '../utils/pricing'
 
 const MIN_TOTAL = 2000 // ₴, same rule as the server
 import { PageHeader, Spinner, EmptyState, Button, IconButton, Stepper, Pill, Section, orderStatusTone, plural, spring, easeOut, listVariants, itemVariants } from '../components/ui'
@@ -80,7 +80,7 @@ export default function CartPage() {
       return
     }
     if (totalPrice < MIN_TOTAL) {
-      addNotification('Мінімальна сума замовлення: 2000 ₴')
+      addNotification(`Мінімальна сума замовлення: ${formatMoney(MIN_TOTAL)} ₴`)
       return
     }
     for (const { product, quantity } of cart) {
@@ -116,6 +116,10 @@ export default function CartPage() {
       addNotification(`Мінімальна кількість: ${minOrder}`)
       return
     }
+    if (next > MAX_QTY) {
+      addNotification(`Максимум ${MAX_QTY} шт одного товару`)
+      return
+    }
     updateItem(productId, next)
   }
 
@@ -124,6 +128,10 @@ export default function CartPage() {
     if (next < minOrder) {
       addNotification(`Мінімальна кількість: ${minOrder}`)
       next = minOrder
+    }
+    if (next > MAX_QTY) {
+      addNotification(`Максимум ${MAX_QTY} шт одного товару`)
+      next = MAX_QTY
     }
     updateItem(productId, next)
     setQtyInputs(prev => ({ ...prev, [productId]: next }))
@@ -137,6 +145,11 @@ export default function CartPage() {
 
 
   const progress = Math.min(1, totalPrice / MIN_TOTAL)
+  const totalSaving = roundMoney(cart.reduce((s, item) => {
+    const product = item.product ?? item.productId
+    if (!product || !isWholesaleActive(product, item.quantity)) return s
+    return s + lineTotal(product.price, item.quantity) - lineTotal(getUnitPrice(product, item.quantity), item.quantity)
+  }, 0))
   const belowMin = totalPrice < MIN_TOTAL
 
   // Price cell: same wholesale rules as before, Apple-style presentation
@@ -144,16 +157,17 @@ export default function CartPage() {
     <div className="leading-tight">
       {isWholesaleActive(product, quantity) ? (
         <>
-          <span className="text-subhead font-semibold text-tint tabular">{unit} ₴</span>
-          <span className="ml-1.5 text-footnote line-through text-label-tertiary tabular">{product.price} ₴</span>
-          <div className="text-caption text-tint">Нижча ціна</div>
+          <span className="text-subhead font-semibold text-tint tabular">{formatMoney(unit)} ₴</span>
+          <span className="ml-1.5 text-footnote line-through text-label-tertiary tabular">{formatMoney(product.price)} ₴</span>
+          <span className="text-footnote text-label-secondary"> за шт</span>
         </>
       ) : (
         <>
-          <span className="text-subhead text-label tabular">{unit} ₴</span>
-          <div className="text-caption text-gold">
+          <span className="text-subhead font-semibold text-label tabular">{formatMoney(unit)} ₴</span>
+          <span className="text-footnote text-label-secondary"> за шт</span>
+          <div className="text-footnote font-semibold text-sys-red tabular">
             {hasBulkPrice(product)
-              ? `Нижча ціна від ${product.wholesaleMinQty} шт`
+              ? `${formatMoney(product.wholesalePrice)} ₴ від ${product.wholesaleMinQty} шт`
               : '\u00A0'}
           </div>
         </>
@@ -233,7 +247,7 @@ export default function CartPage() {
                           min={product.minOrder || 1}
                           value={qtyInputs[id] ?? quantity}
                           onChange={e => {
-                            const v = e.target.value.replace(/\D/g, '')
+                            const v = e.target.value.replace(/\D/g, '').slice(0, 5)
                             setQtyInputs(prev => ({ ...prev, [id]: v }))
                           }}
                           onBlur={() => handleQtyBlur(id, product.minOrder)}
@@ -246,10 +260,46 @@ export default function CartPage() {
                           animate={{ opacity: 1 }}
                           className="min-w-[84px] text-right text-headline tabular"
                         >
-                          {line} ₴
+                          {formatMoney(line)} ₴
                         </motion.span>
                       </div>
                     </div>
+
+                    {/* Lower price: filling bar, saving once reached, one tap to reach it */}
+                    {hasBulkPrice(product) && (() => {
+                      const active = isWholesaleActive(product, quantity)
+                      const need = Math.max(product.wholesaleMinQty - quantity, 0)
+                      const saving = active ? roundMoney(lineTotal(product.price, quantity) - line) : 0
+                      return (
+                        <div className="px-3 sm:px-4 pb-3 sm:pb-4 sm:pl-[104px] -mt-1">
+                          <div className={`h-1.5 rounded-full overflow-hidden ${active ? 'bg-[rgba(30,107,58,0.15)]' : 'bg-[rgba(255,59,48,0.14)]'}`}>
+                            <motion.div
+                              className={`h-full rounded-full ${active ? 'bg-tint' : 'bg-sys-red'}`}
+                              initial={false}
+                              animate={{ width: `${Math.max(Math.min(1, quantity / product.wholesaleMinQty), 0.03) * 100}%` }}
+                              transition={{ type: 'spring', stiffness: 200, damping: 28 }}
+                            />
+                          </div>
+                          <div className="mt-1.5 flex items-center justify-between gap-3">
+                            <span className={`flex items-center gap-1 text-footnote font-semibold tabular ${active ? 'text-tint' : 'text-sys-red'}`}>
+                              {active
+                                ? <><FiCheck size={13} strokeWidth={3} /> Нижча ціна діє, економія {formatMoney(saving)} ₴</>
+                                : <>Ще {need} шт до ціни {formatMoney(product.wholesalePrice)} ₴</>}
+                            </span>
+                            {!active && (
+                              <button
+                                type="button"
+                                onClick={() => updateItem(id, product.wholesaleMinQty)}
+                                className="flex-shrink-0 h-8 px-3 rounded-full bg-[rgba(255,59,48,0.08)] text-footnote font-semibold text-sys-red tabular hover:bg-[rgba(255,59,48,0.14)] active:scale-95 transition"
+                                aria-label={`Встановити ${product.wholesaleMinQty} шт за ціною ${formatMoney(product.wholesalePrice)} ₴`}
+                              >
+                                До {product.wholesaleMinQty} шт
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })()}
                   </motion.li>
                 )
               })}
@@ -271,9 +321,14 @@ export default function CartPage() {
                   transition={spring}
                   className="text-title2 tabular text-label"
                 >
-                  {totalPrice} ₴
+                  {formatMoney(totalPrice)} ₴
                 </motion.span>
               </div>
+              {totalSaving > 0 && (
+                <p className="mt-0.5 flex items-center justify-end gap-1 text-footnote font-semibold text-tint tabular">
+                  <FiCheck size={13} strokeWidth={3} /> Економія з нижчою ціною: {formatMoney(totalSaving)} ₴
+                </p>
+              )}
 
               {/* Progress to the 2000 ₴ minimum */}
               <div className="mt-3">
@@ -287,7 +342,7 @@ export default function CartPage() {
                 </div>
                 <p className={`mt-2 text-footnote ${belowMin ? 'text-label-secondary' : 'text-tint'}`}>
                   {belowMin
-                    ? <>Мінімальне замовлення {MIN_TOTAL} ₴. Додайте ще <span className="font-semibold tabular text-label">{roundMoney(MIN_TOTAL - totalPrice)} ₴</span>.</>
+                    ? <>Мінімальне замовлення {formatMoney(MIN_TOTAL)} ₴. Додайте ще <span className="font-semibold tabular text-label">{formatMoney(MIN_TOTAL - totalPrice)} ₴</span>.</>
                     : 'Мінімальну суму досягнуто'}
                 </p>
               </div>
@@ -351,9 +406,9 @@ export default function CartPage() {
                             {p.name ?? prod.name} <span className="text-label-secondary tabular">× {p.quantity}</span>
                           </span>
                           <div className="text-right flex-shrink-0">
-                            <div className="text-subhead font-medium tabular">{line} ₴</div>
+                            <div className="text-subhead font-medium tabular">{formatMoney(line)} ₴</div>
                             <div className="text-caption text-label-secondary tabular">
-                              {p.quantity} × {unit} ₴
+                              {p.quantity} × {formatMoney(unit)} ₴
                             </div>
                           </div>
                         </li>
@@ -362,7 +417,7 @@ export default function CartPage() {
                   </ul>
                   <footer className="px-4 py-3 bg-grouped/60 flex justify-between items-baseline hairline-t">
                     <span className="text-subhead text-label-secondary">Сума</span>
-                    <span className="text-headline tabular">{total} ₴</span>
+                    <span className="text-headline tabular">{formatMoney(total)} ₴</span>
                   </footer>
                 </motion.article>
               )

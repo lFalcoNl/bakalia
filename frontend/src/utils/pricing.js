@@ -25,4 +25,14 @@ const lineTotal = (unit, qty) => roundMoney(Number(unit) * Number(qty))
 const sumLines = lines =>
   roundMoney(lines.reduce((s, l) => s + lineTotal(l.price, l.quantity), 0))
 
-export { roundMoney, hasBulkPrice, bulkApplies, unitPrice, lineTotal, sumLines }
+// Largest quantity of one product in an order (the server enforces it too)
+const MAX_QTY = 10000
+
+// Whole number between the product's minimum and MAX_QTY
+const clampQty = (qty, min = 1) => Math.min(MAX_QTY, Math.max(min, Math.floor(Number(qty)) || min))
+
+// Ukrainian money format without trailing zeros: 1 234 567, 61,5, 12,25
+const moneyFmt = new Intl.NumberFormat('uk-UA', { maximumFractionDigits: 2 })
+const formatMoney = n => moneyFmt.format(roundMoney(n))
+
+export { roundMoney, hasBulkPrice, bulkApplies, unitPrice, lineTotal, sumLines, MAX_QTY, clampQty, formatMoney }

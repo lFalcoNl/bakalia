@@ -1,9 +1,9 @@
 import React, { useEffect, useState, useMemo } from 'react'
-import { motion } from 'framer-motion'
 import api from '../api/api'
 import { useNavigate } from 'react-router-dom'
 import { FiChevronLeft, FiPrinter } from 'react-icons/fi'
 import { Spinner, SearchField, Button } from '../components/ui'
+import { formatMoney } from '../utils/pricing'
 
 export default function PrintPage() {
     const navigate = useNavigate()
@@ -198,7 +198,7 @@ export default function PrintPage() {
                                         <td className="border border-separator print:border-black/30 p-2">{p.name}</td>
                                         <td className="border border-separator print:border-black/30 p-2">{p.category}</td>
                                         <td className="border border-separator print:border-black/30 p-2">{p.minOrder}</td>
-                                        <td className="border border-separator print:border-black/30 p-2">{p.price} ₴</td>
+                                        <td className="border border-separator print:border-black/30 p-2">{formatMoney(p.price)} ₴</td>
                                     </tr>
                                 ))}
                             </tbody>
