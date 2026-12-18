@@ -1,15 +1,14 @@
 // frontend/src/components/NavBar.jsx
+// Desktop: translucent top bar with inline navigation.
+// Phones & tablets: compact top bar + iOS-style bottom tab bar.
 import React, { useContext, useState, useEffect, useRef } from 'react'
 import { NavLink } from 'react-router-dom'
 import { AuthContext } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
-  FiMenu,
-  FiX,
   FiHome,
-  FiUser,
-  FiShoppingCart,
+  FiShoppingBag,
   FiBox,
   FiClipboard,
   FiUsers,
@@ -17,341 +16,157 @@ import {
   FiLogIn,
   FiUserPlus,
 } from 'react-icons/fi'
+import { spring } from './ui'
+
+function CartBadge({ count, bounce, className = '' }) {
+  return (
+    <AnimatePresence>
+      {count > 0 && (
+        <motion.span
+          key="badge"
+          initial={{ scale: 0 }}
+          animate={bounce ? { scale: [1, 1.35, 1] } : { scale: 1 }}
+          exit={{ scale: 0 }}
+          transition={bounce ? { duration: 0.45, ease: 'easeOut' } : spring}
+          className={`absolute min-w-[18px] h-[18px] px-1 rounded-full bg-sys-red text-white text-[11px] font-semibold leading-[18px] text-center tabular ${className}`}
+        >
+          {count}
+        </motion.span>
+      )}
+    </AnimatePresence>
+  )
+}
 
 export default function NavBar() {
   const { user, logout } = useContext(AuthContext)
   const { cart } = useCart()
-  const [open, setOpen] = useState(false)
   const prevCount = useRef(cart.length)
   const [bounce, setBounce] = useState(false)
 
   // bounce animation when cart grows
   useEffect(() => {
-    if (cart.length > prevCount.current) {
+    const grew = cart.length > prevCount.current
+    prevCount.current = cart.length
+    if (grew) {
       setBounce(true)
       const t = setTimeout(() => setBounce(false), 600)
       return () => clearTimeout(t)
     }
-    prevCount.current = cart.length
   }, [cart.length])
 
-  const toggleMenu = () => setOpen(o => !o)
-  const closeMenu = () => setOpen(false)
+  const links = user
+    ? [
+      { to: '/', label: 'Головна', Icon: FiHome, end: true },
+      { to: '/cart', label: 'Кошик', Icon: FiShoppingBag, badge: cart.length },
+      ...(user.role === 'admin'
+        ? [
+          { to: '/admin/products', label: 'Товари', Icon: FiBox },
+          { to: '/admin/orders', label: 'Замовлення', Icon: FiClipboard },
+          { to: '/admin/users', label: 'Користувачі', Icon: FiUsers },
+        ]
+        : []),
+    ]
+    : [
+      { to: '/login', label: 'Вхід', Icon: FiLogIn },
+      { to: '/register', label: 'Реєстрація', Icon: FiUserPlus },
+    ]
 
-  const links = [
-    { to: '/', label: 'Головна', Icon: FiHome },
-    {
-      to: '/cart',
-      label: 'Кошик',
-      Icon: FiShoppingCart,
-      show: !!user,
-      badge: cart.length,
-    },
-    ...(user?.role === 'admin'
-      ? [
-        { to: '/admin/products', label: 'Товари', Icon: FiBox },
-        { to: '/admin/orders', label: 'Замовлення', Icon: FiClipboard },
-        { to: '/admin/users', label: 'Користувачі', Icon: FiUsers },
-      ]
-      : []),
-  ]
+  const firstName = user?.surname?.split(' ')[0]
 
   return (
     <>
-      {/* Header */}
-      <motion.header
-        className="sticky top-0 z-50 bg-primary text-accent border-b border-secondary"
-        initial={{ y: -50, opacity: 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ type: 'tween', duration: 0.3, ease: 'easeOut'}}
+      {/* ---------- Top bar ---------- */}
+      <header
+        className="sticky top-0 z-50 material-bar hairline-b print:hidden"
+        style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
-        <div className="max-w-7xl mx-auto flex items-center h-16 px-4">
-          {/* Logo */}
-          <NavLink
-            to="/"
-            onClick={closeMenu}
-            className="flex items-center space-x-2 flex-shrink-0"
-          >
+        <div className="max-w-[1300px] mx-auto flex items-center h-[52px] lg:h-14 px-4 gap-3">
+          <NavLink to="/" className="flex items-center gap-2.5 flex-shrink-0 rounded-lg press" aria-label="Бакалійний двір, на головну">
             <img
               src="/images/logo/mainLogo.png"
-              alt="Logo"
-              loading='lazy'
-              className="h-8 md:h-10 rounded"
+              alt=""
+              className="h-8 w-8 lg:h-9 lg:w-9 rounded-[9px] shadow-[0_0_0_0.5px_rgba(0,0,0,0.12)]"
             />
+            <span className="hidden sm:block text-headline text-label">Бакалійний двір</span>
           </NavLink>
 
           <div className="flex-1" />
 
-          {/* Desktop nav */}
-          <div className="hidden xl:flex items-center space-x-8">
-            {links.map(({ to, label, Icon, show, badge }) =>
-              show !== false ? (
-                <NavLink key={to} to={to} onClick={closeMenu}>
-                  {({ isActive }) => (
-                    <div className="relative flex items-center space-x-1 px-3 py-2 whitespace-nowrap">
-                      <motion.div
-                        animate={to === '/cart' && bounce ? { scale: [1, 1.4, 1] } : {}}
-                        transition={{ duration: 0.6 }}
-                        className="relative"
-                      >
-                        <Icon
-                          size={20}
-                          className={isActive ? 'text-secondary' : 'text-accent'}
-                        />
-                        {to === '/cart' && badge > 0 && (
-                          <span
-                            className={`
-                              absolute top-0 right-0
-                              transform translate-x-1/2 -translate-y-1/2
-                              bg-red-500 text-white text-xs
-                              w-5 h-5 flex items-center justify-center rounded-full
-                            `}
-                          >
-                            {badge}
-                          </span>
-                        )}
-                      </motion.div>
-                      <span
-                        className={
-                          isActive
-                            ? 'text-secondary'
-                            : 'text-accent hover:text-secondary'
-                        }
-                      >
-                        {label}
-                      </span>
-                      {isActive && (
-                        <motion.div
-                          layoutId="underline"
-                          className="absolute inset-x-0 bottom-0 h-0.5 bg-secondary"
-                          transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                        />
-                      )}
-                    </div>
-                  )}
-                </NavLink>
-              ) : null
-            )}
-
-            {/* User / Auth */}
-            {user ? (
-              <div className="flex items-center space-x-4 whitespace-nowrap">
-                
-                <div className="flex items-center space-x-2 max-w-[140px] overflow-hidden">
-                  <FiUser className="text-secondary flex-shrink-0" />
-                  <div
-                    className="text-accent font-semibold text-xs leading-tight whitespace-nowrap overflow-hidden truncate"
-                    title={user.surname}
-                  >
-                    {user.surname.split(' ')[0]}
-                  </div>
-                </div>
-
-
-
-
-                <motion.button
-                  onClick={() => {
-                    logout()
-                    closeMenu()
-                  }}
-                  className="flex items-center space-x-1 px-4 py-2
-                             border border-secondary text-secondary
-                             hover:bg-secondary hover:text-accent rounded"
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                >
-                  <FiLogOut />
-                  <span>Вихід</span>
-                </motion.button>
-              </div>
-            ) : (
-              <div className="flex items-center space-x-6 whitespace-nowrap">
-                <NavLink to="/login" onClick={closeMenu}>
-                  {({ isActive }) => (
-                    <motion.div
-                      className="flex items-center space-x-1 px-3 py-2"
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                    >
-                      <FiLogIn
-                        size={20}
-                        className={isActive ? 'text-secondary' : 'text-accent'}
+          {/* Desktop navigation */}
+          <nav className="hidden lg:flex items-center gap-1" aria-label="Основна навігація">
+            {links.map(({ to, label, Icon, badge, end }) => (
+              <NavLink key={to} to={to} end={end} className="relative rounded-full">
+                {({ isActive }) => (
+                  <span className={`relative z-10 flex items-center gap-2 h-9 px-3.5 rounded-full text-subhead font-medium transition-colors duration-200 ${isActive ? 'text-tint' : 'text-label-secondary hover:text-label'}`}>
+                    {isActive && (
+                      <motion.span
+                        layoutId="nav-pill"
+                        className="absolute inset-0 -z-10 rounded-full bg-tint-soft"
+                        transition={spring}
                       />
-                      <span
-                        className={
-                          isActive
-                            ? 'text-secondary'
-                            : 'text-accent hover:text-secondary'
-                        }
-                      >
-                        Вхід
-                      </span>
-                    </motion.div>
-                  )}
-                </NavLink>
-                <NavLink to="/register" onClick={closeMenu}>
-                  {({ isActive }) => (
-                    <motion.div
-                      className="flex items-center space-x-1 px-3 py-2"
-                      whileHover={{ scale: 1.05 }}
-                      whileTap={{ scale: 0.95 }}
-                    >
-                      <FiUserPlus
-                        size={20}
-                        className={isActive ? 'text-secondary' : 'text-accent'}
-                      />
-                      <span
-                        className={
-                          isActive
-                            ? 'text-secondary'
-                            : 'text-accent hover:text-secondary'
-                        }
-                      >
-                        Реєстрація
-                      </span>
-                    </motion.div>
-                  )}
-                </NavLink>
-              </div>
-            )}
-          </div>
-
-          {/* Mobile user + burger */}
-          <div className="flex items-center space-x-4 xl:hidden">
-            {user && (
-              <div className="flex items-center space-x-1 whitespace-nowrap">
-                <div className="flex items-center space-x-2 max-w-[140px] overflow-hidden">
-                  <FiUser className="text-secondary flex-shrink-0" />
-                  <div
-                    className="text-accent font-semibold text-xs leading-tight whitespace-nowrap overflow-hidden truncate"
-                    title={user.surname}
-                  >
-                    {user.surname.split(' ')[0]}
-                  </div>
-                </div>
-              </div>
-            )}
-            <button
-              onClick={toggleMenu}
-              aria-label="Toggle menu"
-              className="text-accent hover:text-secondary focus:outline-none"
-            >
-              {open ? (
-                <FiX size={24} />
-              ) : (
-                <div className="relative">
-                  <FiMenu size={24} />
-                  {cart.length > 0 && (
-                    <span className="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] w-5 h-5 flex items-center justify-center rounded-full">
-                      {cart.length}
-                    </span>
-                  )}
-                </div>
-              )}
-            </button>
-          </div>
-        </div>
-      </motion.header>
-
-      {/* Mobile menu under header */}
-      <AnimatePresence>
-        {open && (
-          <>
-            {/* backdrop */}
-            <motion.div
-              className="fixed inset-0 bg-black bg-opacity-50 z-40"
-              onClick={closeMenu}
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 0.5 }}
-              exit={{ opacity: 0 }}
-            />
-            {/* sliding panel */}
-            <motion.nav
-              className="fixed top-16 right-0 bottom-0 w-4/5 max-w-xs bg-primary text-accent p-6 z-50 flex flex-col space-y-4 overflow-y-auto"
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-            >
-              {links.map(({ to, label, Icon, show, badge }) =>
-                show !== false ? (
-                  <NavLink key={to} to={to} onClick={closeMenu}>
-                    {({ isActive }) => (
-                      <motion.div
-                        className="flex items-center space-x-2 px-2 py-2 whitespace-nowrap rounded hover:bg-secondary/10"
-                        whileTap={{ scale: 0.95 }}
-                      >
-                        <motion.div
-                          animate={to === '/cart' && bounce ? { scale: [1, 1.4, 1] } : {}}
-                          transition={{ duration: 0.6 }}
-                          className="relative"
-                        >
-                          <Icon
-                            size={20}
-                            className={isActive ? 'text-secondary' : 'text-accent'}
-                          />
-                          {to === '/cart' && badge > 0 && (
-                            <span
-                              className={`
-                                absolute top-0 right-0
-                                transform translate-x-1/2 -translate-y-1/2
-                                bg-red-500 text-white text-xs
-                                w-5 h-5 flex items-center justify-center rounded-full
-                              `}
-                            >
-                              {badge}
-                            </span>
-                          )}
-                        </motion.div>
-                        <span className={isActive ? 'text-secondary' : 'text-accent'}>
-                          {label}
-                        </span>
-                      </motion.div>
                     )}
-                  </NavLink>
-                ) : null
-              )}
+                    <span className="relative">
+                      <Icon size={17} />
+                      {to === '/cart' && <CartBadge count={badge} bounce={bounce} className="-top-2 -right-2.5" />}
+                    </span>
+                    {label}
+                  </span>
+                )}
+              </NavLink>
+            ))}
+          </nav>
 
-              {user ? (
-                <motion.button
-                  onClick={() => {
-                    logout()
-                    closeMenu()
-                  }}
-                  className="mt-auto flex items-center space-x-1 px-4 py-2 whitespace-nowrap border border-secondary text-secondary hover:bg-secondary hover:text-accent rounded"
-                  whileHover={{ scale: 1.05 }}
-                  whileTap={{ scale: 0.95 }}
-                >
-                  <FiLogOut size={20} />
-                  <span>Вихід</span>
-                </motion.button>
-              ) : (
-                <>
-                  <NavLink to="/login" onClick={closeMenu}>
-                    <motion.div
-                      className="flex items-center px-2 py-2 space-x-2 whitespace-nowrap rounded hover:bg-secondary/10"
-                      whileTap={{ scale: 0.95 }}
-                    >
-                      <FiLogIn className="text-accent" size={20} />
-                      <span className="text-accent">Вхід</span>
-                    </motion.div>
-                  </NavLink>
-                  <NavLink to="/register" onClick={closeMenu}>
-                    <motion.div
-                      className="flex items-center px-2 py-2 space-x-2 whitespace-nowrap rounded hover:bg-secondary/10"
-                      whileTap={{ scale: 0.95 }}
-                    >
-                      <FiUserPlus className="text-accent" size={20} />
-                      <span className="text-accent">Реєстрація</span>
-                    </motion.div>
-                  </NavLink>
-                </>
-              )}
-            </motion.nav>
-          </>
-        )}
-      </AnimatePresence>
+          {/* User + logout */}
+          {user && (
+            <div className="flex items-center gap-1 lg:gap-2 lg:ml-3 lg:pl-3 lg:border-l lg:border-separator min-w-0">
+              <span
+                className="max-w-[120px] truncate text-subhead text-label-secondary"
+                title={user.surname}
+              >
+                {firstName}
+              </span>
+              <motion.button
+                onClick={() => logout()}
+                whileTap={{ scale: 0.92 }}
+                transition={spring}
+                className="flex items-center gap-1.5 h-9 px-2.5 lg:px-3 rounded-full text-subhead font-medium text-sys-red hover:bg-[rgba(255,59,48,0.08)] transition-colors"
+                aria-label="Вихід"
+              >
+                <FiLogOut size={17} />
+                <span className="hidden lg:inline">Вихід</span>
+              </motion.button>
+            </div>
+          )}
+        </div>
+      </header>
+
+      {/* ---------- Bottom tab bar (phones & tablets) ---------- */}
+      <nav
+        className="lg:hidden fixed bottom-0 inset-x-0 z-50 material-bar hairline-t pb-safe print:hidden"
+        aria-label="Навігація"
+      >
+        <ul className="flex items-stretch justify-around max-w-xl mx-auto h-[56px]">
+          {links.map(({ to, label, Icon, badge, end }) => (
+            <li key={to} className="flex-1">
+              <NavLink to={to} end={end} className="block h-full">
+                {({ isActive }) => (
+                  <motion.span
+                    whileTap={{ scale: 0.88 }}
+                    transition={spring}
+                    className={`flex flex-col items-center justify-center h-full gap-[3px] transition-colors duration-200 ${isActive ? 'text-tint' : 'text-label-secondary'}`}
+                  >
+                    <span className="relative">
+                      <Icon size={23} strokeWidth={isActive ? 2.4 : 1.9} />
+                      {to === '/cart' && <CartBadge count={badge} bounce={bounce} className="-top-1.5 -right-3" />}
+                    </span>
+                    <span className="text-[10px] leading-none font-medium tracking-[0.1px]">{label}</span>
+                  </motion.span>
+                )}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
     </>
   )
 }

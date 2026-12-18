@@ -1,6 +1,7 @@
 // frontend/src/App.jsx
 import React from 'react'
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom'
+import { MotionConfig, motion } from 'framer-motion'
 import NavBar from './components/NavBar'
 import Footer from './components/Footer'
 import PrivateRoute from './components/PrivateRoute'
@@ -19,42 +20,56 @@ import PrintPage from './pages/PrintPage'
 import ScrollToTop from './components/ScrollToTop'
 
 export default function App() {
+  const location = useLocation()
+
   return (
-    <div className="flex flex-col min-h-screen bg-gray-50">
-      <NavBar />
+    // reducedMotion="user": springs and fades turn off when the OS asks for less motion
+    <MotionConfig reducedMotion="user">
+      <div className="flex flex-col min-h-screen bg-grouped">
+        <NavBar />
 
-      <ScrollToTop /> {/* 👈 обов’язково всередині Router, але над Routes */}
+        <ScrollToTop /> {/* 👈 обов’язково всередині Router, але над Routes */}
 
-      <main className="flex-grow w-full max-w-[1300px] mx-auto px-4 py-6">
-        <Routes>
-          {/* public */}
-          <Route path="/login" element={<LoginPage />} />
-          <Route path="/register" element={<RegisterPage />} />
+        <main className="flex-grow w-full max-w-[1300px] mx-auto px-4 pt-4 pb-8 sm:pt-6">
+          {/* Each page fades and rises in slightly, like a pushed view */}
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <Routes location={location}>
+              {/* public */}
+              <Route path="/login" element={<LoginPage />} />
+              <Route path="/register" element={<RegisterPage />} />
 
-          {/* protected */}
-          <Route element={<PrivateRoute />}>
-            {/* user */}
-            <Route path="/" element={<HomePage />} />
-            <Route path="/category/:category" element={<CategoryPage />} />
-            <Route path="/cart" element={<CartPage />} />
+              {/* protected */}
+              <Route element={<PrivateRoute />}>
+                {/* user */}
+                <Route path="/" element={<HomePage />} />
+                <Route path="/category/:category" element={<CategoryPage />} />
+                <Route path="/cart" element={<CartPage />} />
 
-            {/* admin */}
-            <Route element={<PrivateRoute adminOnly />}>
-              <Route path="/admin/print" element={<PrintPage />} />
-              <Route path="/admin/products" element={<AdminProducts />} />
-              <Route path="/admin/orders" element={<AdminOrders />} />
-              <Route path="/admin/users" element={<AdminUsers />} />
-            </Route>
-          </Route>
+                {/* admin */}
+                <Route element={<PrivateRoute adminOnly />}>
+                  <Route path="/admin/print" element={<PrintPage />} />
+                  <Route path="/admin/products" element={<AdminProducts />} />
+                  <Route path="/admin/orders" element={<AdminOrders />} />
+                  <Route path="/admin/users" element={<AdminUsers />} />
+                </Route>
+              </Route>
 
-          {/* fallback */}
-          <Route path="*" element={<Navigate to="/login" replace />} />
-        </Routes>
-      </main>
+              {/* fallback */}
+              <Route path="*" element={<Navigate to="/login" replace />} />
+            </Routes>
+          </motion.div>
+        </main>
 
-      <Footer />
-      <ScrollToTopButton />
-    </div>
+        <Footer />
+        {/* Room for the bottom tab bar on phones/tablets */}
+        <div className="tabbar-space lg:hidden print:hidden" aria-hidden="true" />
+        <ScrollToTopButton />
+      </div>
+    </MotionConfig>
   )
 }
-

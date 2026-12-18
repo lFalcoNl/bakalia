@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react'
 import ReactDOM from 'react-dom'
+import { motion } from 'framer-motion'
 
 export default function CollapsibleText({
     text,
@@ -45,7 +46,7 @@ export default function CollapsibleText({
                 style={{ minHeight: `${totalReservedHeight}px` }}
             >
                 <p
-                    className="whitespace-pre-wrap break-words text-gray-800"
+                    className="whitespace-pre-wrap break-words"
                     style={{
                         display: '-webkit-box',
                         WebkitLineClamp: maxLines,
@@ -61,8 +62,9 @@ export default function CollapsibleText({
                 <div style={{ height: `${reserveButtonHeight}px` }}>
                     {shouldCollapse && (
                         <button
+                            type="button"
                             onClick={openModal}
-                            className="text-sm text-blue-600 hover:underline focus:outline-none"
+                            className="text-footnote font-medium text-tint hover:underline underline-offset-2"
                         >
                             {moreLabel}
                         </button>
@@ -73,33 +75,43 @@ export default function CollapsibleText({
             {/* Hidden measure block */}
             <div
                 ref={measureRef}
-                className="invisible fixed top-0 left-0 whitespace-pre-wrap break-words"
+                className={`invisible fixed top-0 left-0 whitespace-pre-wrap break-words ${className}`}
                 style={{ lineHeight: `${lineHeight}px`, zIndex: -1 }}
+                aria-hidden="true"
             >
                 {text}
             </div>
 
-            {/* Modal */}
+            {/* Popover with the full text */}
             {showModal && rect &&
                 ReactDOM.createPortal(
-                    <div
-                        className="absolute bg-white shadow-xl z-40 max-h-[80vh] overflow-auto border rounded-lg p-4"
-                        style={{
-                            top: rect.top + window.scrollY,
-                            left: rect.left + window.scrollX,
-                            width: rect.width,
-                        }}
-                    >
-                        <p className="whitespace-pre-wrap break-words mb-4 text-gray-900">
-                            {text}
-                        </p>
-                        <button
-                            onClick={closeModal}
-                            className="text-sm text-blue-600 hover:underline focus:outline-none"
+                    <>
+                        <div className="fixed inset-0 z-40" onClick={closeModal} aria-hidden="true" />
+                        <motion.div
+                            className="absolute z-40 max-h-[80vh] overflow-auto rounded-2xl p-4 material-thick shadow-lift"
+                            style={{
+                                top: rect.top + window.scrollY - 8,
+                                left: rect.left + window.scrollX - 8,
+                                width: rect.width + 16,
+                                transformOrigin: 'top left',
+                            }}
+                            initial={{ opacity: 0, scale: 0.96 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+                            role="dialog"
                         >
-                            {lessLabel}
-                        </button>
-                    </div>,
+                            <p className="whitespace-pre-wrap break-words mb-3 text-callout text-label">
+                                {text}
+                            </p>
+                            <button
+                                type="button"
+                                onClick={closeModal}
+                                className="text-footnote font-medium text-tint hover:underline underline-offset-2"
+                            >
+                                {lessLabel}
+                            </button>
+                        </motion.div>
+                    </>,
                     document.body
                 )}
         </>

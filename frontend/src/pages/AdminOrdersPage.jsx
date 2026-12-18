@@ -6,7 +6,7 @@ import React, {
   useContext,
   useCallback,
 } from 'react'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import api from '../api/api'
 import { useNotification } from '../context/NotificationContext'
 import dayjs from 'dayjs'
@@ -18,6 +18,7 @@ import {
   FiTrash2,
 } from 'react-icons/fi'
 import { useConfirm } from '../hooks/useConfirm'
+import { PageHeader, Spinner, SearchField, IconButton, Pill, EmptyState, orderStatusTone, plural, spring, listVariants, itemVariants } from '../components/ui'
 
 export default function AdminOrdersPage() {
   const { user } = useContext(AuthContext)
@@ -57,8 +58,6 @@ export default function AdminOrdersPage() {
     { value: 'done', label: 'Виконано' },
   ]
 
-  const listVariants = { hidden: {}, visible: { transition: { staggerChildren: 0.05 } } }
-  const itemVariants = { hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }
 
   const fetchOrders = useCallback(async () => {
     setOrdersLoading(true)
@@ -76,8 +75,6 @@ export default function AdminOrdersPage() {
     if (user?.role === 'admin') fetchOrders()
   }, [user?.role, fetchOrders])
 
-  if (!user) return null
-  if (user.role !== 'admin') return <p>Доступ заборонено</p>
 
   const changeStatus = async (id, status) => {
     try {
@@ -172,304 +169,134 @@ export default function AdminOrdersPage() {
 
   const totalOrders = filteredOrders.length
 
+  if (!user) return null
+  if (user.role !== 'admin') return <p>Доступ заборонено</p>
+
+  const sortOptions = [
+    { key: 'date', label: 'Дата' },
+    { key: 'user', label: 'Клієнт' },
+    { key: 'total', label: 'Сума' },
+    { key: 'status', label: 'Статус' },
+  ]
+  const anyExpanded = Object.values(expandedOrders).some(Boolean)
+  const statusTone = s => orderStatusTone[s] || 'gray'
+  const statusSelectTone = {
+    new: 'text-[#C93400] bg-[rgba(255,149,0,0.12)]',
+    processing: 'text-sys-blue bg-[rgba(0,122,255,0.10)]',
+    done: 'text-tint bg-tint-soft',
+  }
+
   return (
-    <div className="p-4">
+    <div>
       {/* Header */}
-      <div className="flex items-center justify-between mb-4">
-        <h1 className="text-2xl font-semibold">Замовлення</h1>
-        <div className="flex items-center space-x-2">
-          {/* Toggle All */}
-          <button
-            onClick={toggleAllExpanded}
-            className="p-2 rounded hover:bg-gray-100 flex items-center justify-center"
-          >
-            {Object.values(expandedOrders).some(Boolean)
-              ? <FiChevronUp className="text-yellow-500" size={20} />
-              : <FiChevronDown className="text-yellow-500" size={20} />}
-          </button>
-          {/* Refresh */}
-          <button
-            onClick={fetchOrders}
-            disabled={ordersLoading}
-            className="p-2 rounded hover:bg-gray-100 flex items-center justify-center"
-          >
-            <FiRefreshCw
-              size={20}
-              className={`${ordersLoading ? 'animate-spin' : ''
-                } text-green-500`}
-            />
-          </button>
+      <PageHeader
+        title="Замовлення"
+        subtitle={!ordersLoading ? `${totalOrders} ${plural(totalOrders, 'замовлення', 'замовлення', 'замовлень')}` : ' '}
+        actions={
+          <>
+            {/* Toggle All */}
+            <IconButton label={anyExpanded ? 'Згорнути всі' : 'Розгорнути всі'} tone="gold" onClick={toggleAllExpanded}>
+              <motion.span animate={{ rotate: anyExpanded ? 180 : 0 }} transition={spring} className="flex">
+                <FiChevronDown size={22} />
+              </motion.span>
+            </IconButton>
+            {/* Refresh */}
+            <IconButton label="Оновити" tone="tint" onClick={fetchOrders} disabled={ordersLoading}>
+              <FiRefreshCw size={19} className={ordersLoading ? 'animate-spin' : ''} />
+            </IconButton>
+          </>
+        }
+      />
+
+      {/* Search + sort */}
+      <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 mb-4">
+        <SearchField
+          value={searchTerm}
+          onChange={setSearchTerm}
+          placeholder="Пошук за клієнтом, статусом або товаром"
+          className="flex-1"
+        />
+        {/* Segmented sort control (works on every screen size) */}
+        <div className="flex p-0.5 rounded-[10px] bg-fill h-10 self-start sm:self-auto" role="group" aria-label="Сортування">
+          {sortOptions.map(o => {
+            const active = sortConfig.key === o.key
+            return (
+              <button
+                key={o.key}
+                type="button"
+                onClick={() => requestSort(o.key)}
+                aria-pressed={active}
+                className={`relative px-3 text-footnote font-medium rounded-[8px] transition-colors ${active ? 'text-label' : 'text-label-secondary hover:text-label'}`}
+              >
+                {active && (
+                  <motion.span layoutId="orders-sort" className="absolute inset-0 rounded-[8px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]" transition={spring} />
+                )}
+                <span className="relative inline-flex items-center gap-0.5">
+                  {o.label}
+                  {active && (sortConfig.direction === 'asc' ? <FiChevronUp size={13} strokeWidth={3} /> : <FiChevronDown size={13} strokeWidth={3} />)}
+                </span>
+              </button>
+            )
+          })}
         </div>
       </div>
 
-      {/* Search */}
-      <input
-        type="text"
-        placeholder="Пошук за користувачем, статусом або товаром…"
-        value={searchTerm}
-        onChange={e => setSearchTerm(e.target.value)}
-        className="mb-4 w-full border px-3 py-2 rounded focus:outline-none"
-      />
-
       {/* Loading State */}
       {ordersLoading ? (
-        <div className="text-center py-10">
-          <motion.div
-            className="w-12 h-12 border-4 border-gray-200 border-t-green-500 rounded-full mx-auto"
-            animate={{ rotate: 360 }}
-            transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}
-          />
-          <p className="mt-4 text-gray-500">Завантаження…</p>
-        </div>
+        <Spinner className="py-16" label="Завантаження" />
+      ) : filteredOrders.length === 0 ? (
+        <EmptyState title="Замовлень немає" text={searchTerm ? `За запитом «${searchTerm}» нічого не знайдено.` : 'Нові замовлення з’являться тут.'} />
       ) : (
-        <>
-          {/* Desktop Table */}
-          <motion.div
-            className="hidden lg:block overflow-x-auto"
-            initial="hidden"
-            animate="visible"
-            variants={listVariants}
-          >
-            <table className="w-full table-fixed bg-white rounded shadow-sm text-sm">
-              <thead className="bg-gray-100 text-gray-700">
-                <tr>
-                  <th className="w-12 px-4 py-2">#</th>
-                  <th
-                    onClick={() => requestSort('date')}
-                    className="w-32 px-4 py-2 cursor-pointer"
-                  >
-                    Дата{getSortIndicator('date')}
-                  </th>
-                  <th
-                    onClick={() => requestSort('user')}
-                    className="w-40 px-4 py-2 cursor-pointer"
-                  >
-                    Користувач{getSortIndicator('user')}
-                  </th>
-                  <th className="w-1/3 px-4 py-2">Товари</th>
-                  <th
-                    onClick={() => requestSort('total')}
-                    className="w-24 px-4 py-2 text-right cursor-pointer"
-                  >
-                    Сума{getSortIndicator('total')}
-                  </th>
-                  <th
-                    onClick={() => requestSort('status')}
-                    className="w-32 px-4 py-2 text-center cursor-pointer"
-                  >
-                    Статус{getSortIndicator('status')}
-                  </th>
-                  <th className="w-32 px-4 py-2 text-center">Дія</th>
-                </tr>
-              </thead>
-              <motion.tbody variants={listVariants}>
-                {filteredOrders.map((o, idx) => {
-                  const number = totalOrders - idx
-                  const total = computeTotal(o)
-                  return (
-                    <motion.tr
-                      key={o._id}
-                      className="border-t hover:bg-gray-50"
-                      variants={itemVariants}
-                    >
-                      <td className="px-4 py-2">{number}</td>
-                      <td className="px-4 py-2">
-                        {dayjs(o.createdAt).format('DD.MM.YYYY HH:mm')}
-                      </td>
-                      <td className="px-4 py-2">
-                        <div className="flex flex-col">
-                          <span className="font-medium">{o.userName}</span>
-                          <span className="text-sm text-gray-600">
-                            <a
-                              href={`tel:${o.userPhone.replace(/[^\d+]/g, '')}`}
-                              className="text-sm underline hover:text-blue-800"
-                            >
-                              {o.userPhone}
-                            </a>
-                          </span>
-                          <span className="text-sm text-gray-600">
-                            {o.userStreet}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-4 py-2 whitespace-normal lg:max-h-64 lg:overflow-y-auto">
-                        {isExpanded(o._id) && (
-                          <ul className="divide-y divide-gray-200 space-y-1 pr-1">
-                            {o.products.map((p, i) => (
-                              <li
-                                key={i}
-                                className="flex justify-between items-start gap-2"
-                              >
-                                <span className="flex-1 break-words text-sm max-w-[60%]">
-                                  {p.name}
-                                </span>
-                                <div className="flex items-end flex-shrink-0 space-x-2 text-sm">
-                                  <div className="text-right whitespace-nowrap">
-                                    <div className="font-medium">{computeSubtotal(p)} ₴</div>
-                                    <div className="text-xs text-gray-600 font-bold">
-                                      [{round1(computeSubtotal(p) / (p.price || 1))}×{p.price}₴]
-                                    </div>
-                                  </div>
-                                  <button
-                                    onClick={() => removeItem(o._id, p.productId)}
-                                    className="p-2 rounded hover:bg-gray-100 flex items-center"
-                                  >
-                                    <FiTrash2 className="text-red-500" size={16} />
-                                  </button>
-                                </div>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                      </td>
+        <motion.ul className="space-y-3" initial="hidden" animate="visible" variants={listVariants}>
+          {filteredOrders.map((o, idx) => {
+            const number = totalOrders - idx
+            const total = computeTotal(o)
+            const statusLabel =
+              statuses.find(s => s.value === o.status)?.label || o.status
+            const open = isExpanded(o._id)
 
-                      <td className="px-4 py-2 text-right font-semibold">
-                        {total} ₴
-                      </td>
-                      <td className="px-4 py-2 text-center">
-                        <select
-                          value={o.status}
-                          onChange={e =>
-                            changeStatus(o._id, e.target.value)
-                          }
-                          className="border px-2 py-1 rounded text-sm"
-                        >
-                          {statuses.map(s => (
-                            <option key={s.value} value={s.value}>
-                              {s.label}
-                            </option>
-                          ))}
-                        </select>
-                      </td>
-                      <td className="px-4 py-2">
-                        <div className="flex items-center justify-center space-x-2">
-                          <button
-                            onClick={() => toggleExpand(o._id)}
-                            className="p-2 rounded hover:bg-gray-100 flex items-center"
-                          >
-                            {isExpanded(o._id) ? (
-                              <FiChevronUp className="text-yellow-500" size={16} />
-                            ) : (
-                              <FiChevronDown className="text-yellow-500" size={16} />
-                            )}
-                          </button>
-                          <button
-                            onClick={() => deleteOrder(o._id)}
-                            className="p-2 rounded hover:bg-gray-100 flex items-center"
-                          >
-                            <FiTrash2 className="text-red-500" size={16} />
-                          </button>
-                        </div>
-                      </td>
-                    </motion.tr>
-                  )
-                })}
-              </motion.tbody>
-            </table>
-          </motion.div>
+            return (
+              <motion.li
+                key={o._id}
+                layout="position"
+                className="surface shadow-card overflow-hidden"
+                variants={itemVariants}
+              >
+                {/* Summary row */}
+                <div className="p-4 grid grid-cols-[minmax(0,1fr)_auto] lg:grid-cols-[56px_150px_minmax(0,1fr)_120px_150px_auto] gap-x-4 gap-y-2 items-center">
+                  <span className="hidden lg:block text-subhead text-label-secondary tabular">#{number}</span>
+                  <span className="hidden lg:block text-subhead tabular">{dayjs(o.createdAt).format('DD.MM.YYYY HH:mm')}</span>
 
-          {/* Mobile Cards */}
-          <motion.div
-            className="lg:hidden space-y-3"
-            initial="hidden"
-            animate="visible"
-            variants={listVariants}
-          >
-            {filteredOrders.map((o, idx) => {
-              const number = totalOrders - idx
-              const total = computeTotal(o)
-              const statusLabel =
-                statuses.find(s => s.value === o.status)?.label || o.status
-
-              return (
-                <motion.div
-                  key={o._id}
-                  className="bg-white rounded shadow-sm p-4"
-                  variants={itemVariants}
-                >
-                  <div className="flex items-start justify-between mb-2">
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-gray-600">
-                        {number}. {dayjs(o.createdAt).format('DD.MM.YYYY HH:mm')}
-                      </p>
-                      <div className="mt-1">
-                        <p className="font-medium">{o.userName}</p>
-                        <p className="text-sm text-gray-600">
-                          <a
-                            href={`tel:${o.userPhone.replace(/[^\d+]/g, '')}`}
-                            className="text-sm underline hover:text-blue-800"
-                          >
-                            {o.userPhone}
-                          </a>
-                        </p>
-                        <p className="text-sm text-gray-600">{o.userStreet}</p>
-                      </div>
-                      <p className="mt-2 text-sm">
-                        <span className="font-bold">{o.products.length}</span> тов. ·{' '}
-                        <span className="font-bold">{total}₴</span> · {statusLabel}
-                      </p>
-                    </div>
-                    <div className="flex flex-col space-y-2 ml-2">
-                      <button
-                        onClick={() => toggleExpand(o._id)}
-                        className="p-2 rounded hover:bg-gray-100 flex items-center"
+                  <div className="min-w-0">
+                    <p className="text-caption text-label-secondary tabular lg:hidden">
+                      #{number} · {dayjs(o.createdAt).format('DD.MM.YYYY HH:mm')}
+                    </p>
+                    <p className="text-headline truncate">{o.userName}</p>
+                    <p className="text-footnote text-label-secondary">
+                      <a
+                        href={`tel:${o.userPhone.replace(/[^\d+]/g, '')}`}
+                        className="text-tint tabular hover:underline underline-offset-2"
                       >
-                        {expandedOrders[o._id] ? (
-                          <FiChevronUp className="text-yellow-500" size={16} />
-                        ) : (
-                          <FiChevronDown className="text-yellow-500" size={16} />
-                        )}
-                      </button>
-                      <button
-                        onClick={() => deleteOrder(o._id)}
-                        className="p-2 rounded hover:bg-gray-100 flex items-center"
-                      >
-                        <FiTrash2 className="text-red-500" size={16} />
-                      </button>
-                    </div>
+                        {o.userPhone}
+                      </a>
+                      <span className="mx-1.5">·</span>
+                      <span className="break-words">{o.userStreet}</span>
+                    </p>
                   </div>
 
-                  {expandedOrders[o._id] && (
-                    <>
-                      <ul className="divide-y divide-gray-200 mb-2 text-sm text-gray-700">
-                        {o.products.map((p, i) => (
-                          <li
-                            key={i}
-                            className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 py-1 w-full"
-                          >
-                            {/* Назва товару з перенесенням */}
-                            <span className="break-words whitespace-normal text-sm w-full sm:max-w-[55%]">
-                              {p.name}
-                            </span>
+                  <div className="text-right lg:order-none">
+                    <p className="text-headline tabular">{total} ₴</p>
+                    <p className="text-caption text-label-secondary">{o.products.length} {plural(o.products.length, 'товар', 'товари', 'товарів')}</p>
+                  </div>
 
-                            {/* Ціна та кнопка видалення */}
-                            <div className="flex items-end justify-between sm:justify-end w-full sm:w-auto space-x-2">
-                              <div className="text-right whitespace-nowrap text-sm">
-                                <div className="font-medium">{computeSubtotal(p)} ₴</div>
-                                <div className="text-xs text-gray-600 font-bold">
-                                  [{round1(computeSubtotal(p) / (p.price || 1))}×{p.price}₴]
-                                </div>
-                              </div>
-                              <button
-                                onClick={() => removeItem(o._id, p.productId)}
-                                className="p-2 rounded hover:bg-gray-100 flex items-center"
-                              >
-                                <FiTrash2 className="text-red-500" size={16} />
-                              </button>
-                            </div>
-                          </li>
-
-
-                        ))}
-                      </ul>
-                      <div className="flex justify-between items-center mb-2 text-sm">
-                        <span>Всього:</span>
-                        <span className="font-semibold">{total} ₴</span>
-                      </div>
+                  {/* Status: native select styled as a coloured pill */}
+                  <div className="col-span-2 lg:col-span-1 flex items-center gap-2 lg:justify-center">
+                    <label className="relative">
+                      <span className="sr-only">Статус</span>
                       <select
                         value={o.status}
                         onChange={e => changeStatus(o._id, e.target.value)}
-                        className="w-full border px-2 py-1 rounded text-sm"
+                        className={`appearance-none h-8 pl-3 pr-8 rounded-full text-footnote font-semibold cursor-pointer outline-none transition-colors ${statusSelectTone[o.status] || 'bg-fill text-label'}`}
                       >
                         {statuses.map(s => (
                           <option key={s.value} value={s.value}>
@@ -477,13 +304,72 @@ export default function AdminOrdersPage() {
                           </option>
                         ))}
                       </select>
-                    </>
+                      <FiChevronDown size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none opacity-70" />
+                    </label>
+                    <span className="sr-only">{statusLabel}</span>
+
+                    <div className="ml-auto flex items-center gap-1 lg:hidden">
+                      <IconButton size="sm" label={open ? 'Згорнути' : 'Розгорнути'} tone="gold" onClick={() => toggleExpand(o._id)}>
+                        <motion.span animate={{ rotate: open ? 180 : 0 }} transition={spring} className="flex"><FiChevronDown size={18} /></motion.span>
+                      </IconButton>
+                      <IconButton size="sm" label="Видалити замовлення" tone="red" onClick={() => deleteOrder(o._id)}>
+                        <FiTrash2 size={16} />
+                      </IconButton>
+                    </div>
+                  </div>
+
+                  <div className="hidden lg:flex items-center justify-end gap-1">
+                    <IconButton size="sm" label={open ? 'Згорнути' : 'Розгорнути'} tone="gold" onClick={() => toggleExpand(o._id)}>
+                      <motion.span animate={{ rotate: open ? 180 : 0 }} transition={spring} className="flex"><FiChevronDown size={18} /></motion.span>
+                    </IconButton>
+                    <IconButton size="sm" label="Видалити замовлення" tone="red" onClick={() => deleteOrder(o._id)}>
+                      <FiTrash2 size={16} />
+                    </IconButton>
+                  </div>
+                </div>
+
+                {/* Products (expand / collapse) */}
+                <AnimatePresence initial={false}>
+                  {open && (
+                    <motion.div
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.28, ease: [0.25, 0.1, 0.25, 1] }}
+                      className="overflow-hidden"
+                    >
+                      <ul className="mx-4 hairline-t">
+                        {o.products.map((p, i) => (
+                          <li
+                            key={i}
+                            className="flex items-center gap-3 py-2.5 [&+&]:hairline-t"
+                          >
+                            <span className="flex-1 min-w-0 break-words text-subhead">
+                              {p.name}
+                            </span>
+                            <div className="text-right whitespace-nowrap">
+                              <div className="text-subhead font-medium tabular">{computeSubtotal(p)} ₴</div>
+                              <div className="text-caption text-label-secondary tabular">
+                                {round1(computeSubtotal(p) / (p.price || 1))} × {p.price} ₴
+                              </div>
+                            </div>
+                            <IconButton size="sm" label="Видалити товар із замовлення" tone="red" onClick={() => removeItem(o._id, p.productId)}>
+                              <FiTrash2 size={15} />
+                            </IconButton>
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="px-4 py-3 hairline-t bg-grouped/60 flex justify-between items-baseline">
+                        <span className="text-subhead text-label-secondary">Всього</span>
+                        <span className="text-headline tabular">{total} ₴</span>
+                      </div>
+                    </motion.div>
                   )}
-                </motion.div>
-              )
-            })}
-          </motion.div>
-        </>
+                </AnimatePresence>
+              </motion.li>
+            )
+          })}
+        </motion.ul>
       )}
       {ConfirmUI}
     </div>

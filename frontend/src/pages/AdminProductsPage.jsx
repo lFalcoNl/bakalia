@@ -1,6 +1,6 @@
 // frontend/src/pages/AdminProductsPage.jsx
 import React, { useState, useEffect, useMemo } from 'react'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import api from '../api/api'
 import { useNotification } from '../context/NotificationContext'
 import dayjs from 'dayjs'
@@ -11,8 +11,14 @@ import {
   FiRefreshCw,
   FiEdit2,
   FiTrash2,
+  FiCheck,
+  FiX,
+  FiPlus,
+  FiChevronDown,
+  FiImage,
 } from 'react-icons/fi'
 import { useConfirm } from '../hooks/useConfirm'
+import { PageHeader, Spinner, SearchField, Button, IconButton, SortTh, EmptyState, plural, spring, listVariants, itemVariants } from '../components/ui'
 
 export default function AdminProductsPage() {
   const { addNotification } = useNotification()
@@ -230,317 +236,354 @@ export default function AdminProductsPage() {
     )
   }, [search, sortedProducts])
 
+  // UI-only state: is the "new product" form expanded
+  const [addOpen, setAddOpen] = useState(false)
+
+  const Label = ({ children }) => (
+    <span className="block mb-1 px-1 text-footnote text-label-secondary">{children}</span>
+  )
+  const dash = <span className="text-label-tertiary">—</span>
+  const sortDir = sortConfig.direction
+
+  const editActions = p => (
+    editingId === p._id ? (
+      <>
+        <IconButton label="Зберегти" tone="tint" size="sm" onClick={() => saveEdit(p._id)}>
+          <FiCheck size={18} strokeWidth={2.6} />
+        </IconButton>
+        <IconButton label="Відмінити" size="sm" onClick={cancelEdit}>
+          <FiX size={18} />
+        </IconButton>
+      </>
+    ) : (
+      <>
+        <IconButton label="Редагувати" tone="blue" size="sm" onClick={() => startEdit(p)}>
+          <FiEdit2 size={16} />
+        </IconButton>
+        <IconButton label="Видалити" tone="red" size="sm" onClick={() => deleteProduct(p._id)}>
+          <FiTrash2 size={16} />
+        </IconButton>
+      </>
+    )
+  )
+
+  const photoPicker = (
+    <label className="inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-full bg-fill text-footnote font-medium text-tint cursor-pointer hover:bg-fill-strong transition-colors">
+      <FiImage size={15} />
+      {editFile ? 'Обрано' : 'Фото'}
+      <input
+        type="file"
+        accept="image/*"
+        onChange={e => setEditFile(e.target.files[0])}
+        className="hidden"
+      />
+    </label>
+  )
+
   return (
-    <div className="p-4 flex flex-col min-h-screen">
+    <div className="flex flex-col">
       {/* HEADER */}
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">Товари</h1>
-        <div className="flex items-center space-x-3">
-          <button
-            onClick={() => navigate('/admin/print')}
-            aria-label="Переглянути друковану таблицю"
-            className="p-2 rounded text-gray-600 hover:text-gray-800 focus:outline-none"
-          >
-            <FiPrinter size={20} className="text-blue-500" />
-          </button>
-          <button
-            onClick={refreshProducts}
-            disabled={productsLoading || refreshing}
-            aria-label="Оновити товари"
-            className="p-2 rounded text-gray-600 hover:text-gray-800 focus:outline-none"
-          >
-            <FiRefreshCw
-              size={20}
-              className={`${(productsLoading || refreshing) ? 'animate-spin' : ''} text-green-500`}
-            />
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Товари"
+        subtitle={!productsLoading ? `${products.length} ${plural(products.length, 'товар', 'товари', 'товарів')}` : ' '}
+        actions={
+          <>
+            <IconButton label="Переглянути друковану таблицю" tone="blue" onClick={() => navigate('/admin/print')}>
+              <FiPrinter size={20} />
+            </IconButton>
+            <IconButton label="Оновити товари" tone="tint" onClick={refreshProducts} disabled={productsLoading || refreshing}>
+              <FiRefreshCw size={19} className={(productsLoading || refreshing) ? 'animate-spin' : ''} />
+            </IconButton>
+          </>
+        }
+      />
 
-      {/* ADD FORM */}
-      <form
-        onSubmit={handleAdd}
-        className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8"
-      >
-        {/* NAME */}
-        <input
-          name="name"
-          value={form.name}
-          onChange={e => setForm({ ...form, name: e.target.value })}
-          placeholder="Назва"
-          className="border p-2 rounded focus:outline-none"
-          required
-        />
-
-        {/* CATEGORY */}
-        <select
-          name="category"
-          value={form.category}
-          onChange={e => setForm({ ...form, category: e.target.value })}
-          className="border p-2 rounded focus:outline-none"
-        >
-          {categories.map(c => (
-            <option key={c.name} value={c.name}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-        {/* PRICE */}
-        <input
-          name="price"
-          type="number"
-          min="0"
-          value={form.price}
-          onChange={e => {
-            const v = e.target.value
-            setForm({
-              ...form,
-              price: v === '' ? '' : Math.max(0, Number(v)),
-              // keep bulk logical
-              wholesalePrice:
-                form.wholesalePrice && Number(v) && Number(form.wholesalePrice) >= Number(v)
-                  ? Number(v) - 1
-                  : form.wholesalePrice,
-            })
-          }}
-          placeholder="Ціна"
-          className="border p-2 rounded focus:outline-none"
-          required
-        />
-
-        {/* MIN ORDER */}
-        <input
-          name="minOrder"
-          type="number"
-          min="1"
-          value={form.minOrder}
-          onChange={e => {
-            const v = Math.max(1, Number(e.target.value))
-            setForm(prev => ({
-              ...prev,
-              minOrder: v,
-              wholesaleMinQty:
-                prev.wholesaleMinQty && prev.wholesaleMinQty < v
-                  ? v
-                  : prev.wholesaleMinQty,
-            }))
-          }}
-          placeholder="Мін. кількість"
-          className="border p-2 rounded focus:outline-none"
-          required
-        />
-
-
-
-        {/* WHOLESALE PRICE */}
-        <input
-          name="wholesalePrice"
-          type="number"
-          min="1"
-          value={form.wholesalePrice}
-          onChange={e => {
-            const v = e.target.value
-            const num = v === '' ? '' : Math.max(1, Number(v))
-            setForm({
-              ...form,
-              wholesalePrice:
-                num !== '' && form.price && num >= form.price
-                  ? Number(form.price) - 1
-                  : num,
-            })
-          }}
-          placeholder="Опт. ціна (< ціни)"
-          className="border p-2 rounded focus:outline-none"
-        />
-
-        {/* WHOLESALE MIN QTY */}
-        <input
-          name="wholesaleMinQty"
-          type="number"
-          min={form.minOrder}
-          value={form.wholesaleMinQty}
-          onChange={e => {
-            const v = e.target.value
-            setForm({
-              ...form,
-              wholesaleMinQty:
-                v === '' ? '' : Math.max(form.minOrder, Number(v)),
-            })
-          }}
-          placeholder={`Опт від (≥ ${form.minOrder})`}
-          className="border p-2 rounded focus:outline-none"
-        />
-        {/* IMAGE */}
-        <input
-          type="file"
-          onChange={e => setFile(e.target.files[0])}
-          className="border p-2 rounded focus:outline-none col-span-full"
-        />
-
-        {/* SUBMIT */}
+      {/* ADD FORM (disclosure) */}
+      <section className="surface shadow-card mb-6 overflow-hidden">
         <button
-          type="submit"
-          className="col-span-full p-2 rounded text-white bg-blue-600 hover:bg-blue-700 focus:outline-none transition"
+          type="button"
+          onClick={() => setAddOpen(o => !o)}
+          aria-expanded={addOpen}
+          className="w-full flex items-center gap-3 px-4 h-14 text-left hover:bg-black/[0.02] transition-colors"
         >
-          Додати товар
+          <span className="w-8 h-8 rounded-full bg-tint text-white flex items-center justify-center"><FiPlus size={18} strokeWidth={2.6} /></span>
+          <span className="flex-1 text-headline">Новий товар</span>
+          <motion.span animate={{ rotate: addOpen ? 180 : 0 }} transition={spring} className="text-label-secondary">
+            <FiChevronDown size={20} />
+          </motion.span>
         </button>
-      </form>
 
+        <AnimatePresence initial={false}>
+          {addOpen && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.3, ease: [0.25, 0.1, 0.25, 1] }}
+              className="overflow-hidden"
+            >
+              <form
+                onSubmit={handleAdd}
+                className="hairline-t p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-3 gap-y-4"
+              >
+                {/* NAME */}
+                <label className="sm:col-span-2">
+                  <Label>Назва</Label>
+                  <input
+                    name="name"
+                    value={form.name}
+                    onChange={e => setForm({ ...form, name: e.target.value })}
+                    placeholder="Наприклад, Гречка 1 кг"
+                    className="field"
+                    required
+                  />
+                </label>
+
+                {/* CATEGORY */}
+                <label className="sm:col-span-2">
+                  <Label>Категорія</Label>
+                  <select
+                    name="category"
+                    value={form.category}
+                    onChange={e => setForm({ ...form, category: e.target.value })}
+                    className="select"
+                  >
+                    {categories.map(c => (
+                      <option key={c.name} value={c.name}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                {/* PRICE */}
+                <label>
+                  <Label>Ціна, ₴</Label>
+                  <input
+                    name="price"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    value={form.price}
+                    onChange={e => {
+                      const v = e.target.value
+                      setForm({
+                        ...form,
+                        price: v === '' ? '' : Math.max(0, Number(v)),
+                        // keep bulk logical
+                        wholesalePrice:
+                          form.wholesalePrice && Number(v) && Number(form.wholesalePrice) >= Number(v)
+                            ? Number(v) - 1
+                            : form.wholesalePrice,
+                      })
+                    }}
+                    placeholder="0"
+                    className="field tabular"
+                    required
+                  />
+                </label>
+
+                {/* MIN ORDER */}
+                <label>
+                  <Label>Мін. кількість</Label>
+                  <input
+                    name="minOrder"
+                    type="number"
+                    inputMode="numeric"
+                    min="1"
+                    value={form.minOrder}
+                    onChange={e => {
+                      const v = Math.max(1, Number(e.target.value))
+                      setForm(prev => ({
+                        ...prev,
+                        minOrder: v,
+                        wholesaleMinQty:
+                          prev.wholesaleMinQty && prev.wholesaleMinQty < v
+                            ? v
+                            : prev.wholesaleMinQty,
+                      }))
+                    }}
+                    placeholder="1"
+                    className="field tabular"
+                    required
+                  />
+                </label>
+
+                {/* WHOLESALE PRICE */}
+                <label>
+                  <Label>Оптова ціна, ₴</Label>
+                  <input
+                    name="wholesalePrice"
+                    type="number"
+                    inputMode="decimal"
+                    min="1"
+                    value={form.wholesalePrice}
+                    onChange={e => {
+                      const v = e.target.value
+                      const num = v === '' ? '' : Math.max(1, Number(v))
+                      setForm({
+                        ...form,
+                        wholesalePrice:
+                          num !== '' && form.price && num >= form.price
+                            ? Number(form.price) - 1
+                            : num,
+                      })
+                    }}
+                    placeholder="Менша за ціну"
+                    className="field tabular"
+                  />
+                </label>
+
+                {/* WHOLESALE MIN QTY */}
+                <label>
+                  <Label>Опт від, шт</Label>
+                  <input
+                    name="wholesaleMinQty"
+                    type="number"
+                    inputMode="numeric"
+                    min={form.minOrder}
+                    value={form.wholesaleMinQty}
+                    onChange={e => {
+                      const v = e.target.value
+                      setForm({
+                        ...form,
+                        wholesaleMinQty:
+                          v === '' ? '' : Math.max(form.minOrder, Number(v)),
+                      })
+                    }}
+                    placeholder={`≥ ${form.minOrder}`}
+                    className="field tabular"
+                  />
+                </label>
+
+                {/* IMAGE */}
+                <label className="sm:col-span-2 lg:col-span-4 flex items-center gap-3 h-14 px-4 rounded-xl border border-dashed border-separator cursor-pointer hover:bg-black/[0.02] transition-colors">
+                  <FiImage size={20} className="text-tint flex-shrink-0" />
+                  <span className={`flex-1 truncate text-subhead ${file ? 'text-label' : 'text-label-secondary'}`}>
+                    {file ? file.name : 'Додати фото (JPG, PNG, WEBP, до 10 МБ)'}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={e => setFile(e.target.files[0])}
+                    className="hidden"
+                  />
+                </label>
+
+                {/* SUBMIT */}
+                <div className="sm:col-span-2 lg:col-span-4 flex justify-end">
+                  <Button type="submit" className="w-full sm:w-auto">
+                    <FiPlus size={18} /> Додати товар
+                  </Button>
+                </div>
+              </form>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </section>
 
       {/* SEARCH */}
-      <input
-        type="text"
-        placeholder="Пошук за назвою або категорією…"
+      <SearchField
         value={search}
-        onChange={e => setSearch(e.target.value)}
-        className="mb-4 w-full border p-2 rounded focus:outline-none"
+        onChange={setSearch}
+        placeholder="Пошук за назвою або категорією"
+        className="mb-4"
       />
 
       {/* TABLE OR LOADER */}
       {productsLoading ? (
-        <div className="text-center py-10">
-          <motion.div
-            className="w-12 h-12 border-4 border-gray-200 border-t-green-500 rounded-full mx-auto"
-            animate={{ rotate: 360 }}
-            transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}
-          />
-          <p className="mt-4 text-gray-500">Завантаження товарів…</p>
-        </div>
+        <Spinner className="py-16" label="Завантаження товарів" />
+      ) : displayed.length === 0 ? (
+        <EmptyState title="Нічого не знайдено" text={search ? `За запитом «${search}» товарів немає.` : 'Додайте перший товар.'} />
       ) : (
-        <div className="overflow-auto">
-          <table className="min-w-full bg-white text-sm">
-            <thead className="bg-gray-100 text-gray-700">
-              <tr>
-                <th className="p-2 text-center">#</th>
-                <th className="p-2 text-center">Фото</th>
+        <>
+          {/* Desktop table */}
+          <div className="hidden lg:block surface shadow-card overflow-x-auto">
+            <table className="min-w-full text-subhead">
+              <thead className="hairline-b">
+                <tr>
+                  <th className="px-3 py-2.5 text-footnote font-semibold text-label-secondary text-center w-12">#</th>
+                  <th className="px-3 py-2.5 text-footnote font-semibold text-label-secondary text-center w-16">Фото</th>
+                  <SortTh label="Назва" active={sortConfig.key === 'name'} direction={sortDir} onClick={() => requestSort('name')} />
+                  <SortTh label="Категорія" active={sortConfig.key === 'category'} direction={sortDir} onClick={() => requestSort('category')} />
+                  <SortTh label="Ціна" align="right" active={sortConfig.key === 'price'} direction={sortDir} onClick={() => requestSort('price')} />
+                  <SortTh label="Мін. к-сть" align="center" active={sortConfig.key === 'minOrder'} direction={sortDir} onClick={() => requestSort('minOrder')} />
+                  <th className="px-3 py-2.5 text-footnote font-semibold text-label-secondary text-right">Опт. ціна</th>
+                  <th className="px-3 py-2.5 text-footnote font-semibold text-label-secondary text-center">Опт від</th>
+                  <SortTh label="Оновлено" active={sortConfig.key === 'updatedAt'} direction={sortDir} onClick={() => requestSort('updatedAt')} />
+                  <th className="px-3 py-2.5 text-footnote font-semibold text-label-secondary text-right">Дія</th>
+                </tr>
+              </thead>
 
-                <th
-                  onClick={() => requestSort('name')}
-                  className="p-2 cursor-pointer select-none"
-                >
-                  Назва{getSortIndicator('name')}
-                </th>
-
-                <th
-                  onClick={() => requestSort('category')}
-                  className="p-2 cursor-pointer select-none"
-                >
-                  Категорія{getSortIndicator('category')}
-                </th>
-
-                <th
-                  onClick={() => requestSort('price')}
-                  className="p-2 text-right cursor-pointer select-none"
-                >
-                  Ціна{getSortIndicator('price')}
-                </th>
-
-                <th
-                  onClick={() => requestSort('minOrder')}
-                  className="p-2 text-center cursor-pointer select-none"
-                >
-                  Мін. кількість{getSortIndicator('minOrder')}
-                </th>
-
-                {/* ✅ ОПТ */}
-                <th className="p-2 text-center cursor-pointer select-none">
-                  Опт. ціна
-                </th>
-                <th className="p-2 text-center cursor-pointer select-none">
-                  Опт. мін.ксть
-                </th>
-
-                <th
-                  onClick={() => requestSort('updatedAt')}
-                  className="p-2 cursor-pointer select-none"
-                >
-                  Оновлено{getSortIndicator('updatedAt')}
-                </th>
-
-                <th className="p-2 text-center">Дія</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {displayed.map((p, idx) => {
-                const isEditing = editingId === p._id
-                const rowNumber = displayed.length - idx
-                return (
-                  <tr key={p._id} className="border-t hover:bg-gray-50">
-                    <td className="p-2 text-center">{rowNumber}</td>
-                    <td className="p-2 text-center">
-                      {isEditing ? (
-                        <label className="flex items-center justify-center h-8 w-12 border rounded cursor-pointer">
-                          Фото
-                          <input
-                            type="file"
-                            onChange={e => setEditFile(e.target.files[0])}
-                            className="hidden"
+              <tbody>
+                {displayed.map((p, idx) => {
+                  const isEditing = editingId === p._id
+                  const rowNumber = displayed.length - idx
+                  return (
+                    <tr key={p._id} className={`[&+&]:hairline-t transition-colors ${isEditing ? 'bg-tint-soft' : 'hover:bg-black/[0.02]'}`}>
+                      <td className="px-3 py-2 text-center text-label-secondary tabular">{rowNumber}</td>
+                      <td className="px-3 py-2 text-center">
+                        {isEditing ? photoPicker : (
+                          <img
+                            src={p.image || '/images/categories/nophoto.png'}
+                            alt={p.name}
+                            loading="lazy"
+                            className="h-10 w-10 object-cover rounded-lg mx-auto bg-fill"
                           />
-                        </label>
-                      ) : (
-                        <img
-                          src={p.image || '/images/categories/nophoto.png'}
-                          alt={p.name}
-                          className="h-8 w-8 object-cover rounded mx-auto"
-                        />
-                      )}
-                    </td>
-                    <td className="p-2 align-top max-w-[120px] sm:max-w-[200px] md:max-w-[280px] lg:max-w-[320px] xl:max-w-[380px]">
-                      {isEditing ? (
-                        <input
-                          name="name"
-                          value={editForm.name}
-                          onChange={handleEditChange}
-                          className="w-full border p-1 rounded focus:outline-none text-sm"
-                        />
-                      ) : (
-                        <span className="block text-sm break-words whitespace-pre-wrap overflow-hidden">
-                          {p.name}
-                        </span>
-                      )}
-                    </td>
-                    <td className="p-2">
-                      {isEditing ? (
-                        <select
-                          name="category"
-                          value={editForm.category}
-                          onChange={handleEditChange}
-                          className="w-full border p-1 rounded focus:outline-none"
-                        >
-                          {categories.map(c => (
-                            <option key={c.name} value={c.name}>{c.name}</option>
-                          ))}
-                        </select>
-                      ) : p.category}
-                    </td>
-                    <td className="p-2 text-right">
-                      {isEditing ? (
-                        <input
-                          name="price"
-                          type="number"
-                          value={editForm.price}
-                          onChange={handleEditChange}
-                          className="w-20 border p-1 rounded text-right focus:outline-none"
-                        />
-                      ) : `${p.price} `}
-                    </td>
-                    <td className="p-2 text-center">
-                      {isEditing ? (
-                        <input
-                          name="minOrder"
-                          type="number"
-                          min="1"
-                          value={editForm.minOrder}
-                          onChange={handleEditChange}
-                          className="w-16 border p-1 rounded text-center focus:outline-none"
-                        />
-                      ) : p.minOrder}
-                    </td>
-                    {/* ✅ ОПТ ЦІНА */}
-                    <td className="p-2 text-right">
-                      {isEditing ? (
-                        <div className="flex flex-col gap-1 items-center">
+                        )}
+                      </td>
+                      <td className="px-3 py-2 align-middle max-w-[200px] xl:max-w-[340px]">
+                        {isEditing ? (
+                          <input
+                            name="name"
+                            value={editForm.name}
+                            onChange={handleEditChange}
+                            className="field field-sm"
+                          />
+                        ) : (
+                          <span className="block break-words whitespace-pre-wrap">{p.name}</span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-label-secondary">
+                        {isEditing ? (
+                          <select
+                            name="category"
+                            value={editForm.category}
+                            onChange={handleEditChange}
+                            className="select field-sm pr-8"
+                          >
+                            {categories.map(c => (
+                              <option key={c.name} value={c.name}>{c.name}</option>
+                            ))}
+                          </select>
+                        ) : p.category}
+                      </td>
+                      <td className="px-3 py-2 text-right tabular font-medium">
+                        {isEditing ? (
+                          <input
+                            name="price"
+                            type="number"
+                            value={editForm.price}
+                            onChange={handleEditChange}
+                            className="field field-sm w-24 text-right"
+                          />
+                        ) : `${p.price} ₴`}
+                      </td>
+                      <td className="px-3 py-2 text-center tabular">
+                        {isEditing ? (
+                          <input
+                            name="minOrder"
+                            type="number"
+                            min="1"
+                            value={editForm.minOrder}
+                            onChange={handleEditChange}
+                            className="field field-sm w-20 text-center"
+                          />
+                        ) : p.minOrder}
+                      </td>
+                      {/* ✅ ОПТ ЦІНА */}
+                      <td className="px-3 py-2 text-right tabular text-gold">
+                        {isEditing ? (
                           <input
                             name="wholesalePrice"
                             type="number"
@@ -548,25 +591,13 @@ export default function AdminProductsPage() {
                             value={editForm.wholesalePrice || ''}
                             onChange={handleEditChange}
                             placeholder="опт ціна"
-                            className="w-20 border p-1 rounded text-right focus:outline-none"
+                            className="field field-sm w-24 text-right"
                           />
-                        </div>
-                      ) : (
-                        <div className="flex flex-col items-center">
-                          {p.wholesalePrice ? (
-                            <>
-                              <span>{p.wholesalePrice}</span>
-                            </>
-                          ) : (
-                            <span className="text-gray-300">—</span>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    {/* ✅ ОПТ К.СТЬ */}
-                    <td className="p-2 text-right">
-                      {isEditing ? (
-                        <div className="flex flex-col gap-1 items-center">
+                        ) : (p.wholesalePrice ? `${p.wholesalePrice} ₴` : dash)}
+                      </td>
+                      {/* ✅ ОПТ К.СТЬ */}
+                      <td className="px-3 py-2 text-center tabular">
+                        {isEditing ? (
                           <input
                             name="wholesaleMinQty"
                             type="number"
@@ -574,75 +605,85 @@ export default function AdminProductsPage() {
                             value={editForm.wholesaleMinQty || ''}
                             onChange={handleEditChange}
                             placeholder="опт від"
-                            className="w-16 border p-1 rounded text-center focus:outline-none"
+                            className="field field-sm w-20 text-center"
                           />
-                        </div>
-                      ) : (
-                        <div className="flex flex-col items-center">
-                          {p.wholesaleMinQty ? (
-                            <>
-                              <span>{p.wholesaleMinQty}</span>
-                            </>
-                          ) : (
-                            <span className="text-gray-300">—</span>
-                          )}
-                        </div>
-                      )}
-                    </td>
-                    <td className="p-2 text-center">
-                      <div className="flex flex-col items-center">
-                        <span>{dayjs(p.updatedAt).format('DD.MM.YYYY')}</span>
-                        <span className="text-gray-500 text-xs">
+                        ) : (p.wholesaleMinQty ? p.wholesaleMinQty : dash)}
+                      </td>
+                      <td className="px-3 py-2 whitespace-nowrap">
+                        <span className="tabular">{dayjs(p.updatedAt).format('DD.MM.YYYY')}</span>
+                        <span className="block text-caption text-label-secondary tabular">
                           {dayjs(p.updatedAt).format('HH:mm')}
                         </span>
-                      </div>
-                    </td>
+                      </td>
 
-                    <td className="p-2">
-                      <div className="flex justify-end gap-2">
-                        {isEditing ? (
-                          <>
-                            <button
-                              onClick={() => saveEdit(p._id)}
-                              className="p-2 rounded text-green-600 hover:bg-green-100 focus:outline-none"
-                              title="Зберегти"
-                            >
-                              <FiRefreshCw />
-                            </button>
-                            <button
-                              onClick={cancelEdit}
-                              className="p-2 rounded text-gray-600 hover:bg-gray-100 focus:outline-none"
-                              title="Відмінити"
-                            >
-                              ✕
-                            </button>
-                          </>
-                        ) : (
-                          <>
-                            <button
-                              onClick={() => startEdit(p)}
-                              className="p-2 rounded text-blue-600 hover:bg-blue-100 focus:outline-none"
-                              title="Редагувати"
-                            >
-                              <FiEdit2 />
-                            </button>
-                            <button
-                              onClick={() => deleteProduct(p._id)}
-                              className="p-2 rounded text-red-600 hover:bg-red-100 focus:outline-none"
-                              title="Видалити"
-                            >
-                              <FiTrash2 />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+                      <td className="px-3 py-2">
+                        <div className="flex justify-end gap-1">{editActions(p)}</div>
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Phone & tablet cards */}
+          <motion.ul className="lg:hidden grid sm:grid-cols-2 gap-3" variants={listVariants} initial="hidden" animate="visible">
+            {displayed.map((p, idx) => {
+              const isEditing = editingId === p._id
+              const rowNumber = displayed.length - idx
+              return (
+                <motion.li
+                  key={p._id}
+                  variants={itemVariants}
+                  layout="position"
+                  className={`surface shadow-card p-3 ${isEditing ? 'ring-2 ring-tint/40' : ''}`}
+                >
+                  <div className="flex gap-3">
+                    <img
+                      src={p.image || '/images/categories/nophoto.png'}
+                      alt={p.name}
+                      loading="lazy"
+                      className="h-16 w-16 object-cover rounded-xl bg-fill flex-shrink-0"
+                    />
+                    <div className="flex-1 min-w-0">
+                      {isEditing ? (
+                        <input name="name" value={editForm.name} onChange={handleEditChange} className="field field-sm" aria-label="Назва" />
+                      ) : (
+                        <p className="text-subhead font-medium break-words">{p.name}</p>
+                      )}
+                      <p className="mt-0.5 text-caption text-label-secondary">
+                        №{rowNumber} · {p.category} · {dayjs(p.updatedAt).format('DD.MM.YYYY HH:mm')}
+                      </p>
+                    </div>
+                    <div className="flex flex-col gap-1 -mr-1 -mt-1">{editActions(p)}</div>
+                  </div>
+
+                  {isEditing ? (
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <label className="col-span-2"><Label>Категорія</Label>
+                        <select name="category" value={editForm.category} onChange={handleEditChange} className="select field-sm pr-8">
+                          {categories.map(c => (<option key={c.name} value={c.name}>{c.name}</option>))}
+                        </select>
+                      </label>
+                      <label><Label>Ціна</Label><input name="price" type="number" inputMode="decimal" value={editForm.price} onChange={handleEditChange} className="field field-sm" /></label>
+                      <label><Label>Мін. к-сть</Label><input name="minOrder" type="number" inputMode="numeric" min="1" value={editForm.minOrder} onChange={handleEditChange} className="field field-sm" /></label>
+                      <label><Label>Опт. ціна</Label><input name="wholesalePrice" type="number" inputMode="decimal" min="1" value={editForm.wholesalePrice || ''} onChange={handleEditChange} placeholder="опт ціна" className="field field-sm" /></label>
+                      <label><Label>Опт від</Label><input name="wholesaleMinQty" type="number" inputMode="numeric" min="1" value={editForm.wholesaleMinQty || ''} onChange={handleEditChange} placeholder="опт від" className="field field-sm" /></label>
+                      <div className="col-span-2">{photoPicker}</div>
+                    </div>
+                  ) : (
+                    <dl className="mt-3 grid grid-cols-4 gap-2 text-center">
+                      <div className="rounded-xl bg-grouped py-1.5"><dt className="text-caption text-label-secondary">Ціна</dt><dd className="text-subhead font-semibold tabular">{p.price}</dd></div>
+                      <div className="rounded-xl bg-grouped py-1.5"><dt className="text-caption text-label-secondary">Мін.</dt><dd className="text-subhead tabular">{p.minOrder}</dd></div>
+                      <div className="rounded-xl bg-grouped py-1.5"><dt className="text-caption text-label-secondary">Опт</dt><dd className="text-subhead tabular text-gold">{p.wholesalePrice || '—'}</dd></div>
+                      <div className="rounded-xl bg-grouped py-1.5"><dt className="text-caption text-label-secondary">Від</dt><dd className="text-subhead tabular">{p.wholesaleMinQty || '—'}</dd></div>
+                    </dl>
+                  )}
+                </motion.li>
+              )
+            })}
+          </motion.ul>
+        </>
       )}
       {ConfirmUI}
     </div>

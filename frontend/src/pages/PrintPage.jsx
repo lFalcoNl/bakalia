@@ -2,6 +2,8 @@ import React, { useEffect, useState, useMemo } from 'react'
 import { motion } from 'framer-motion'
 import api from '../api/api'
 import { useNavigate } from 'react-router-dom'
+import { FiChevronLeft, FiPrinter } from 'react-icons/fi'
+import { Spinner, SearchField, Button } from '../components/ui'
 
 export default function PrintPage() {
     const navigate = useNavigate()
@@ -113,83 +115,77 @@ export default function PrintPage() {
             </div>
 
             {/* Панель керування */}
-            <div className="print:hidden flex flex-col md:flex-row items-start md:items-center justify-between mb-4 space-y-2 md:space-y-0">
+            <div className="print:hidden mb-5 flex flex-col gap-3 md:flex-row md:items-center">
                 <button
                     onClick={() => navigate(-1)}
-                    className="px-4 py-2 bg-gray-200 rounded hover:bg-gray-300"
+                    className="-ml-2 inline-flex items-center h-11 pr-3 pl-1 rounded-full text-tint text-body hover:bg-tint-soft transition-colors self-start"
                 >
-                    ← Назад
+                    <FiChevronLeft size={26} strokeWidth={2.4} className="-mr-0.5" /> Назад
                 </button>
-                <input
-                    type="text"
-                    placeholder="Пошук за назвою або категорією…"
+                <SearchField
                     value={searchTerm}
-                    onChange={e => setSearchTerm(e.target.value)}
-                    className="border p-2 rounded w-full md:w-1/3"
+                    onChange={setSearchTerm}
+                    placeholder="Пошук за назвою або категорією"
+                    className="flex-1"
                 />
-                <div className="flex items-center space-x-2">
-                    <button
-                        onClick={decreaseSize}
-                        disabled={sizeIndex === 0}
-                        className="px-2 py-1 bg-gray-200 rounded hover:bg-gray-300 disabled:opacity-50"
-                    >
-                        A-
-                    </button>
-                    <button
-                        onClick={increaseSize}
-                        disabled={sizeIndex === sizeOptions.length - 1}
-                        className="px-2 py-1 bg-gray-200 rounded hover:bg-gray-300 disabled:opacity-50"
-                    >
-                        A+
-                    </button>
+                <div className="flex items-center gap-2">
+                    <div className="flex items-center h-10 rounded-full bg-fill" role="group" aria-label="Розмір шрифту">
+                        <button
+                            onClick={decreaseSize}
+                            disabled={sizeIndex === 0}
+                            className="w-11 h-full rounded-full text-subhead font-semibold text-tint hover:bg-fill-strong disabled:opacity-30 transition-colors"
+                            aria-label="Зменшити шрифт"
+                        >
+                            A−
+                        </button>
+                        <span className="w-px h-5 bg-separator" aria-hidden="true" />
+                        <button
+                            onClick={increaseSize}
+                            disabled={sizeIndex === sizeOptions.length - 1}
+                            className="w-11 h-full rounded-full text-callout font-semibold text-tint hover:bg-fill-strong disabled:opacity-30 transition-colors"
+                            aria-label="Збільшити шрифт"
+                        >
+                            A+
+                        </button>
+                    </div>
+                    <Button onClick={() => window.print()} className="flex-1 md:flex-none h-10">
+                        <FiPrinter size={17} /> Друкувати
+                    </Button>
                 </div>
-                <button
-                    onClick={() => window.print()}
-                    className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-                >
-                    🖨 Друкувати
-                </button>
             </div>
 
             {/* Loading */}
             {loading ? (
-                <div className="text-center py-20">
-                    <motion.div
-                        className="w-12 h-12 border-4 border-gray-200 border-t-green-500 rounded-full mx-auto"
-                        animate={{ rotate: 360 }}
-                        transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}
-                    />
-                    <p className="mt-4 text-gray-500">Завантаження товарів…</p>
-                </div>
+                <Spinner className="py-20" label="Завантаження товарів" />
             ) : (
-                    <div className="overflow-x-auto border rounded-md shadow">
+                    <div className="overflow-x-auto surface shadow-card print:shadow-none print:rounded-none">
                         <table
-                            className={`min-w-full table-auto border ${textSizeClass}`}
+                            className={`min-w-full table-auto border-collapse ${textSizeClass}`}
                         >
                             <thead>
-                                <tr className="text-primary print:bg-white">
-                                    <th className="border p-2 text-center">№</th>
+                                <tr className="text-primary bg-grouped print:bg-white">
+                                    <th className="border border-separator print:border-black/30 p-2 text-center">№</th>
                                     <th
                                         onClick={() => requestSort('name')}
-                                        className="border p-2 text-left cursor-pointer hover:bg-primary/10 transition"
+                                        className="border border-separator print:border-black/30 p-2 text-left cursor-pointer hover:bg-primary/10 transition"
                                     >
                                         Назва{getSortIndicator('name')}
                                     </th>
                                     <th
                                         onClick={() => requestSort('category')}
-                                        className="border p-2 text-left cursor-pointer hover:bg-primary/10 transition"
+                                        className="border border-separator print:border-black/30 p-2 text-left cursor-pointer hover:bg-primary/10 transition"
                                     >
                                         Категорія{getSortIndicator('category')}
                                     </th>
                                     <th
                                         onClick={() => requestSort('minOrder')}
-                                        className="border p-2 text-left cursor-pointer hover:bg-primary/10 transition"
+                                        className="border border-separator print:border-black/30 p-2 text-left cursor-pointer hover:bg-primary/10 transition"
                                     >
                                         Мін. кількість{getSortIndicator('minOrder')}
                                     </th>
                                     <th
                                         onClick={() => requestSort('price')}
-                                        className="border p-2 text-left cursor-pointer hover:bg-primary/10 transition"
+                                        className="border border-separator print:border-black/30 p-2 text-left cursor-pointer hover:bg-primary/10 transition"
                                     >
                                         Ціна{getSortIndicator('price')}
                                     </th>
@@ -197,12 +193,12 @@ export default function PrintPage() {
                             </thead>
                             <tbody>
                                 {filteredProducts.map((p, index) => (
-                                    <tr key={p._id} className="even:bg-accent/20">
-                                        <td className="border p-2 text-center">{index + 1}</td>
-                                        <td className="border p-2">{p.name}</td>
-                                        <td className="border p-2">{p.category}</td>
-                                        <td className="border p-2">{p.minOrder}</td>
-                                        <td className="border p-2">{p.price} ₴</td>
+                                    <tr key={p._id} className="even:bg-grouped/70 print:even:bg-accent/20">
+                                        <td className="border border-separator print:border-black/30 p-2 text-center">{index + 1}</td>
+                                        <td className="border border-separator print:border-black/30 p-2">{p.name}</td>
+                                        <td className="border border-separator print:border-black/30 p-2">{p.category}</td>
+                                        <td className="border border-separator print:border-black/30 p-2">{p.minOrder}</td>
+                                        <td className="border border-separator print:border-black/30 p-2">{p.price} ₴</td>
                                     </tr>
                                 ))}
                             </tbody>

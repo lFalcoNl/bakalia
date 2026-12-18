@@ -53,45 +53,44 @@ export default function CategoryCard({ category, index = 0 }) {
     return (
         <NavLink
             to={to}
+            aria-label={category.name}
             className={({ isActive }) => `
-        relative group block h-full
-        rounded-xl border bg-white shadow-sm
-        transition-transform duration-300 ease-out
-        hover:-translate-y-1 hover:shadow-lg active:scale-95
-        focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-primary/50
-        ${isActive ? 'border-primary ring-2 ring-primary' : 'border-gray-200'}
+        group relative block h-full rounded-3xl overflow-hidden bg-white
+        shadow-card transition-[transform,box-shadow] duration-300 ease-ios-out
+        hover:shadow-lift hover:-translate-y-0.5 active:scale-[0.97] active:duration-150
+        ${isActive ? 'ring-2 ring-tint' : ''}
       `}
         >
-            <div className="flex flex-col h-full">
-                <div className="w-full aspect-square overflow-hidden rounded-md relative bg-gray-100">
-                    {/* Skeleton shimmer */}
-                    {!isLoaded && !imgError && (
-                        <div className="absolute inset-0 rounded-md bg-gradient-to-r from-gray-200 via-gray-100 to-gray-200 bg-[length:200%_100%] animate-shimmer z-0" />
-                    )}
+            <div className="w-full aspect-square relative bg-fill">
+                {/* Skeleton shimmer */}
+                {!isLoaded && !imgError && (
+                    <div className="absolute inset-0 bg-gradient-to-r from-black/[0.04] via-black/[0.08] to-black/[0.04] bg-[length:200%_100%] animate-shimmer z-0" />
+                )}
 
-                    {/* Image if no error */}
-                    {!imgError && (
-                        <img
-                            src={category.image}
-                            alt={category.name}
-                            loading={index < 6 ? 'eager' : 'lazy'}
-                            onLoad={handleLoad}
-                            onError={handleError}
-                            className={`
+                {/* Image if no error */}
+                {!imgError && (
+                    <img
+                        src={category.image}
+                        alt={category.name}
+                        loading={index < 8 ? 'eager' : 'lazy'}
+                        decoding="async"
+                        onLoad={handleLoad}
+                        onError={handleError}
+                        className={`
                 absolute inset-0 w-full h-full object-cover
-                transition-all duration-500 ease-out
+                transition-[opacity,transform,filter] duration-500 ease-ios-out
+                group-hover:scale-[1.03]
                 ${isLoaded ? 'opacity-100 scale-100 blur-0' : 'opacity-0 scale-105 blur-sm'}
               `}
-                        />
-                    )}
+                    />
+                )}
 
-                    {/* Name fallback (shown only after shimmer timeout or error) */}
-                    {(imgError || (!isLoaded && showName)) && (
-                        <div className="absolute inset-0 flex items-center justify-center text-center p-2 z-10">
-                            <span className="text-gray-700 text-sm font-semibold">{category.name}</span>
-                        </div>
-                    )}
-                </div>
+                {/* Name fallback (shown only after shimmer timeout or error) */}
+                {(imgError || (!isLoaded && showName)) && (
+                    <div className="absolute inset-0 flex items-center justify-center text-center p-3 z-10">
+                        <span className="text-headline text-label">{category.name}</span>
+                    </div>
+                )}
             </div>
         </NavLink>
     )

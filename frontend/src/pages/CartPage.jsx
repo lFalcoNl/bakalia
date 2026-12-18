@@ -1,14 +1,15 @@
 // frontend/src/pages/CartPage.jsx
 import React, { useContext, useState, useEffect, useCallback } from 'react'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import { useCart } from '../context/CartContext'
 import { AuthContext } from '../context/AuthContext'
 import { useNotification } from '../context/NotificationContext'
 import api from '../api/api'
 import { useNavigate } from 'react-router-dom'
 import dayjs from 'dayjs'
-import { FiTrash2 } from 'react-icons/fi'
+import { FiTrash2, FiShoppingBag } from 'react-icons/fi'
 import { useConfirm } from '../hooks/useConfirm.jsx'
+import { PageHeader, Spinner, EmptyState, Button, IconButton, Stepper, Pill, Section, orderStatusTone, plural, spring, easeOut, listVariants, itemVariants } from '../components/ui'
 
 export default function CartPage() {
   const { cart, updateItem, removeItem, clearCart, totalPrice } = useCart()
@@ -24,8 +25,6 @@ export default function CartPage() {
 
 
   const statusLabels = { new: 'Нове', processing: 'В обробці', done: 'Виконано' }
-  const listVariants = { hidden: {}, visible: { transition: { staggerChildren: 0.1 } } }
-  const itemVariants = { hidden: { opacity: 0, y: 10 }, visible: { opacity: 1, y: 0 } }
   const [confirm, ConfirmUI] = useConfirm()
   // Initialize qtyInputs when cart changes
   useEffect(() => {
@@ -154,370 +153,242 @@ const getUnitPrice = (product, quantity) => {
 
 
 
+  const MIN_TOTAL = 2000
+  const progress = Math.min(1, totalPrice / MIN_TOTAL)
+  const belowMin = round1(totalPrice) < MIN_TOTAL
+
+  // Price cell: same wholesale rules as before, Apple-style presentation
+  const renderPrice = (product, quantity, unit) => (
+    <div className="leading-tight">
+      {isWholesaleActive(product, quantity) ? (
+        <>
+          <span className="text-subhead font-semibold text-tint tabular">{unit} ₴</span>
+          <span className="ml-1.5 text-footnote line-through text-label-tertiary tabular">{product.price} ₴</span>
+          <div className="text-caption text-tint">Нижча ціна</div>
+        </>
+      ) : (
+        <>
+          <span className="text-subhead text-label tabular">{product.price} ₴</span>
+          <div className="text-caption text-gold">
+            {product.wholesalePrice && product.wholesaleMinQty
+              ? `Нижча ціна від ${product.wholesaleMinQty} шт`
+              : '\u00A0'}
+          </div>
+        </>
+      )}
+    </div>
+  )
+
   return (
-    <div className="w-full max-w-[1300px] mx-auto px-4 py-6">
-      {/* Header */}
-      <div className="flex items-center justify-between mb-6 flex-wrap">
-        <motion.button
-          onClick={() => navigate(-1)}
-          className="flex items-center px-4 py-2 bg-white shadow rounded-lg border border-gray-200 hover:bg-gray-100 focus:outline-none"
-          whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}
-          initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }}
-          transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-        >
-          <svg className="w-5 h-5 mr-2 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 19l-7-7 7-7" />
-          </svg>
-          <span className="text-gray-700 font-medium">Назад</span>
-        </motion.button>
-        <h1 className="text-2xl sm:text-3xl font-semibold text-gray-800">Ваша корзина</h1>
-      </div>
+    <div className="w-full">
+      <PageHeader
+        back
+        title="Кошик"
+        subtitle={cart.length ? `${cart.length} ${plural(cart.length, 'товар', 'товари', 'товарів')}` : undefined}
+      />
 
       {/* Cart Loading / Empty */}
       {cartLoading ? (
-        <div className="text-center py-20 text-gray-500">
-          <motion.div
-            className="w-12 h-12 border-4 border-gray-200 border-t-green-500 rounded-full mx-auto"
-            animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}
-          />
-          <p className="mt-4">Завантаження товарів…</p>
-        </div>
+        <Spinner className="py-20" label="Завантаження товарів" />
       ) : !cart.length ? (
-        <div className="flex flex-col items-center py-20 text-gray-500">
-          <span className="text-6xl mb-4">🛒</span>
-          <p className="text-lg">Корзина порожня</p>
-        </div>
+        <EmptyState
+          icon={<FiShoppingBag size={44} strokeWidth={1.5} />}
+          title="Кошик порожній"
+          text="Додайте товари з каталогу, і вони з’являться тут."
+        >
+          <Button variant="tinted" onClick={() => navigate('/')}>До каталогу</Button>
+        </EmptyState>
       ) : (
-        <>
-          {/* Desktop Table */}
-          <div className="hidden md:block overflow-x-auto">
-            <motion.table
-              className="table-fixed w-full bg-white shadow-sm rounded"
-              initial="hidden" animate="visible" variants={listVariants}
-            >
-              <colgroup>
-                <col className="w-3/5" />
-                <col className="w-1/5" />
-                <col className="w-1/5" />
-                <col className="w-1/5" />
-                <col className="w-1/5" />
-              </colgroup>
-              <thead className="bg-gray-100 text-gray-600 text-sm">
-                <tr>
-                  <th className="p-3 text-left">Товар</th>
-                  <th className="p-3 text-left">Ціна</th>
-                  <th className="p-3 text-center">К-ть</th>
-                  <th className="p-3 text-center">Сума</th>
-                  <th className="p-3 text-center">Дія</th>
-                </tr>
-              </thead>
-              <tbody>
-                {cart.map(item => {
-                  const product = item.product ?? item.productId
-                  const id = product._id
-                  const quantity = item.quantity
-                  const unit = round1(getUnitPrice(product, quantity))
-                  const line = round1(unit * quantity)
+        <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-6 lg:items-start">
+          {/* Items */}
+          <motion.ul
+            className="surface shadow-card overflow-hidden"
+            initial="hidden" animate="visible" variants={listVariants}
+          >
+            <AnimatePresence initial={false}>
+              {cart.map(item => {
+                const product = item.product ?? item.productId
+                const id = product._id
+                const quantity = item.quantity
+                const unit = round1(getUnitPrice(product, quantity))
+                const line = round1(unit * quantity)
 
-                  return (
-                    <motion.tr
-                      key={id}
-                      className="border-t hover:bg-gray-50"
-                      variants={itemVariants}
-                    >
-                      <td className="p-3">
-                        <div className="flex items-center space-x-4 max-w-full">
-                          <img
-                            src={product.image || '/images/categories/nophoto.png'}
-                            alt={product.name}
-                            className="h-12 w-12 flex-shrink-0 object-cover rounded"
-                          />
-                          <span className="break-words text-sm text-gray-800 max-w-[200px] truncate md:whitespace-normal md:max-w-xs">
-                            {product.name}
-                          </span>
-                        </div>
-                      </td>
+                return (
+                  <motion.li
+                    key={id}
+                    layout
+                    variants={itemVariants}
+                    exit={{ opacity: 0, height: 0, transition: { duration: 0.25 } }}
+                    className="relative [&+&]:hairline-t"
+                  >
+                    <div className="p-3 sm:p-4 grid grid-cols-[64px_minmax(0,1fr)_auto] sm:grid-cols-[72px_minmax(0,1fr)_auto_auto] gap-x-3 sm:gap-x-4 gap-y-3 items-center">
+                      <img
+                        src={product.image || '/images/categories/nophoto.png'}
+                        alt={product.name}
+                        className="row-span-2 sm:row-span-1 w-16 h-16 sm:w-[72px] sm:h-[72px] object-cover rounded-xl bg-fill self-start sm:self-center"
+                      />
 
-                      <td className="p-3 text-left">
-                        <div className="min-h-[56px] flex flex-col justify-center leading-tight transition-all">
-                          {isWholesaleActive(product, quantity) ? (
-                            <>
-                              <span className="line-through text-gray-400 text-sm">
-                                {product.price} ₴
-                              </span>
-                              <span className="font-semibold text-green-600">
-                                {unit} ₴
-                              </span>
-                              <span className="text-xs text-green-600">
-                                Нижча ціна
-                              </span>
-                            </>
-                          ) : (
-                            <>
-                              {/* invisible placeholder keeps height */}
-                              <span className="text-sm invisible">
-                                {product.price} ₴
-                              </span>
-
-                              <span className="font-medium">
-                                {product.price} ₴
-                              </span>
-
-                              <span className="text-xs text-gray-500">
-                                {product.wholesalePrice && product.wholesaleMinQty
-                                  ? `Нижча ціна від ${product.wholesaleMinQty} шт`
-                                  : '\u00A0'}
-                              </span>
-                            </>
-                          )}
-                        </div>
-                      </td>
-
-
-                      <td className="p-3 text-center">
-                        <div className="inline-flex items-center space-x-1">
-                          <button
-                            onClick={() => changeQty(id, quantity, product.minOrder, -1)}
-                            className="px-2 py-1 bg-gray-200 rounded hover:bg-gray-300"
-                          >−</button>
-                          <input
-                            type="number"
-                            min={product.minOrder || 1}
-                            step="1"
-                            value={qtyInputs[id] ?? quantity}
-                            onChange={e => {
-                              const v = e.target.value.replace(/\D/g, '')
-                              setQtyInputs(prev => ({ ...prev, [id]: v }))
-                            }}
-                            onBlur={() => handleQtyBlur(id, product.minOrder)}
-                            className="
-    w-[4ch] text-center border rounded px-1 py-0.5
-    appearance-none
-    [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none
-    [&::-moz-appearance]:textfield
-  "
-                          />
-                          <button
-                            onClick={() => changeQty(id, quantity, product.minOrder, 1)}
-                            className="px-2 py-1 bg-gray-200 rounded hover:bg-gray-300"
-                          >+</button>
-                        </div>
-                      </td>
-                      <td className="p-3 text-center font-medium">{line} ₴</td>
-                      <td className="p-3 text-center">
-                        <button
-                          onClick={async () => {
-                            const confirmed = await confirm('Видалити товар з корзини?', 'Підтвердження')
-                            if (confirmed) removeItem(id)
-                          }}
-                          className="text-red-600 hover:text-red-700 text-xl p-1 rounded-full transition-colors"
-                          aria-label="Видалити товар"
-                        >
-                          <FiTrash2 className="w-5 h-5" />
-                        </button>
-                      </td>
-                    </motion.tr>
-                  )
-                })}
-              </tbody>
-            </motion.table>
-          </div>
-
-          {/* Mobile Cards */}
-          <motion.div className="md:hidden space-y-4" initial="hidden" animate="visible" variants={listVariants}>
-            {cart.map(item => {
-              const product = item.product ?? item.productId
-              const id = product._id
-              const quantity = item.quantity
-              const unit = round1(getUnitPrice(product, quantity))
-              const line = round1(unit * quantity)
-              return (
-                <motion.div key={id} className="bg-white shadow rounded-lg p-4 flex flex-col space-y-3" variants={itemVariants}>
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-base font-semibold flex-1 min-w-0 break-words">{product.name}</h2>
-                    <button
-                      onClick={async () => {
-                        const confirmed = await confirm('Видалити товар з корзини?', 'Підтвердження')
-                        if (confirmed) removeItem(id)
-                      }}
-                      className="text-red-600 text-2xl font-bold p-1 hover:text-red-800" aria-label="Видалити"
-                    >
-                      <FiTrash2 className="w-4 h-5" />
-                    </button>
-                  </div>
-                  <div className="grid grid-cols-3 items-center gap-4 text-sm">
-                    <div>
-                      <span className="text-gray-600">Ціна</span>
-                      <div className="min-h-[56px] flex flex-col justify-center leading-tight transition-all">
-                        {isWholesaleActive(product, quantity) ? (
-                          <>
-                            <div className="line-through text-gray-400 text-sm">
-                              {product.price} ₴
-                            </div>
-                            <div className="font-semibold text-green-600">
-                              {unit} ₴
-                            </div>
-                            <div className="text-xs text-green-600">
-                              Нижча ціна
-                            </div>
-                          </>
-                        ) : (
-                          <>
-                            <div className="text-sm invisible">
-                              {product.price} ₴
-                            </div>
-                            <div className="font-medium">
-                              {product.price} ₴
-                            </div>
-                            <div className="text-xs text-gray-500">
-                              {product.wholesalePrice && product.wholesaleMinQty
-                                ? `Нижча ціна від ${product.wholesaleMinQty}`
-                                : '\u00A0'}
-                            </div>
-                          </>
-                        )}
+                      <div className="min-w-0">
+                        <p className="text-subhead sm:text-callout font-medium text-label break-words line-clamp-2">{product.name}</p>
+                        <div className="mt-1">{renderPrice(product, quantity, unit)}</div>
                       </div>
 
-                    </div>
-                    <div className="flex items-center justify-center space-x-1">
-                      <button
-                        onClick={() => changeQty(id, quantity, product.minOrder, -1)}
-                        className="h-8 w-8 flex items-center justify-center bg-gray-200 rounded hover:bg-gray-300"
-                        aria-label="Зменшити"
-                      >−</button>
-                      <input
-                        type="number"
-                        min={product.minOrder || 1}
-                        max={999}
-                        step="1"
-                        maxLength={3}
-                        value={qtyInputs[id] ?? quantity}
-                        onChange={e => {
-                          const v = e.target.value.replace(/\D/g, '')
-                          setQtyInputs(prev => ({ ...prev, [id]: v }))
+                      <IconButton
+                        label="Видалити товар"
+                        tone="red"
+                        size="sm"
+                        className="self-start sm:self-center sm:order-last"
+                        onClick={async () => {
+                          const confirmed = await confirm('Видалити товар з корзини?', 'Підтвердження')
+                          if (confirmed) removeItem(id)
                         }}
-                        onBlur={() => handleQtyBlur(id, product.minOrder)}
-                        className="
-    w-[4ch] text-center border rounded px-1 py-0.5
-    appearance-none
-    [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none
-    [&::-moz-appearance]:textfield
-  "
-                        aria-label="Кількість"
-                      />
-                      <button
-                        onClick={() => changeQty(id, quantity, product.minOrder, 1)}
-                        className="h-8 w-8 flex items-center justify-center bg-gray-200 rounded hover:bg-gray-300"
-                        aria-label="Збільшити"
-                      >+</button>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-gray-600">Сума</span>
-                      <div className="font-medium">{line} ₴</div>
-                    </div>
-                  </div>
-                </motion.div>
-              )
-            })}
-          </motion.div>
+                      >
+                        <FiTrash2 size={17} />
+                      </IconButton>
 
-          {/* Summary & Actions */}
-          <motion.div
-            className="mt-6 bg-white shadow-sm rounded p-4 flex flex-col items-center space-y-3 md:flex-row md:justify-between md:space-y-0"
-            initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+                      <div className="col-span-2 sm:col-span-1 flex items-center justify-between sm:justify-end gap-4">
+                        <Stepper
+                          size="sm"
+                          min={product.minOrder || 1}
+                          value={qtyInputs[id] ?? quantity}
+                          onChange={e => {
+                            const v = e.target.value.replace(/\D/g, '')
+                            setQtyInputs(prev => ({ ...prev, [id]: v }))
+                          }}
+                          onBlur={() => handleQtyBlur(id, product.minOrder)}
+                          onDecrement={() => changeQty(id, quantity, product.minOrder, -1)}
+                          onIncrement={() => changeQty(id, quantity, product.minOrder, 1)}
+                        />
+                        <motion.span
+                          key={line}
+                          initial={{ opacity: 0.5 }}
+                          animate={{ opacity: 1 }}
+                          className="min-w-[84px] text-right text-headline tabular"
+                        >
+                          {line} ₴
+                        </motion.span>
+                      </div>
+                    </div>
+                  </motion.li>
+                )
+              })}
+            </AnimatePresence>
+          </motion.ul>
+
+          {/* Summary & Actions: sticky above the tab bar on phones, side panel on desktop */}
+          <motion.aside
+            className="sticky z-30 mt-4 lg:mt-0 bottom-[calc(64px+env(safe-area-inset-bottom))] lg:top-20 lg:bottom-auto"
+            initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={easeOut}
           >
-            <div className="text-lg font-semibold">
-              Всього: <span className="text-green-600">{round1(totalPrice)} ₴</span>
+            <div className="rounded-3xl material-thick shadow-lift lg:shadow-card p-4 sm:p-5">
+              <div className="flex items-baseline justify-between">
+                <span className="text-subhead text-label-secondary">Всього</span>
+                <motion.span
+                  key={round1(totalPrice)}
+                  initial={{ opacity: 0.4, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={spring}
+                  className="text-title2 tabular text-label"
+                >
+                  {round1(totalPrice)} ₴
+                </motion.span>
+              </div>
+
+              {/* Progress to the 2000 ₴ minimum */}
+              <div className="mt-3">
+                <div className="h-1.5 rounded-full bg-fill overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={MIN_TOTAL} aria-valuenow={round1(totalPrice)}>
+                  <motion.div
+                    className={`h-full rounded-full ${belowMin ? 'bg-secondary' : 'bg-tint'}`}
+                    initial={false}
+                    animate={{ width: `${progress * 100}%` }}
+                    transition={spring}
+                  />
+                </div>
+                <p className={`mt-2 text-footnote ${belowMin ? 'text-label-secondary' : 'text-tint'}`}>
+                  {belowMin
+                    ? <>Мінімальне замовлення 2000 ₴. Додайте ще <span className="font-semibold tabular text-label">{round1(2000 - totalPrice)} ₴</span>.</>
+                    : 'Мінімальну суму досягнуто'}
+                </p>
+              </div>
+
+              <div className="mt-4 flex gap-2 lg:flex-col">
+                <Button
+                  size="lg"
+                  onClick={handleConfirm}
+                  disabled={loading || belowMin}
+                  className="flex-1 lg:flex-none lg:w-full"
+                >
+                  {loading ? 'Оформляємо…' : 'Оформити замовлення'}
+                </Button>
+                <Button
+                  size="lg"
+                  variant="gray"
+                  onClick={clearAll}
+                  className="lg:w-full px-4"
+                  aria-label="Очистити корзину"
+                >
+                  <FiTrash2 className="lg:hidden" size={18} />
+                  <span className="hidden lg:inline">Очистити кошик</span>
+                </Button>
+              </div>
             </div>
-            {round1(totalPrice) < 2000 && (
-              <p className="text-red-500 text-sm">
-                Мінімальне замовлення — 2000 ₴. Додайте ще {round1(2000 - totalPrice)} ₴.
-              </p>
-            )}
-            <div className="flex space-x-2">
-              <motion.button
-                onClick={handleConfirm}
-                disabled={loading || round1(totalPrice) < 2000}
-                whileTap={{ scale: 0.95 }}
-                className="bg-green-600 text-white px-6 py-2 rounded hover:bg-green-700 disabled:opacity-50"
-              >
-                {loading ? 'Оформляємо…' : 'Підтвердити'}
-              </motion.button>
-              <button
-                onClick={clearAll}
-                className="bg-gray-300 text-gray-800 px-4 py-2 rounded hover:bg-gray-400"
-              >
-                Очистити корзину
-              </button>
-            </div>
-          </motion.div>
-        </>
+          </motion.aside>
+        </div>
       )}
 
       {/* Order History */}
-      <div className="mt-12">
-        <h2 className="text-xl font-semibold mb-4">Історія замовлень</h2>
+      <Section title="Історія замовлень" className="mt-12">
         {ordersLoading ? (
-          <div className="text-center py-10">
-            <motion.div
-              className="w-12 h-12 border-4 border-gray-200 border-t-green-500 rounded-full mx-auto"
-              animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}
-            />
-            <p className="mt-4 text-gray-500">Завантаження історії…</p>
-          </div>
+          <Spinner className="py-10" label="Завантаження історії" />
         ) : !orders.length ? (
-          <p className="text-gray-500">Ви ще не робили замовлень</p>
+          <p className="surface shadow-card px-4 py-6 text-subhead text-label-secondary text-center">Ви ще не робили замовлень</p>
         ) : (
-          <div className="max-h-[40rem] overflow-y-auto space-y-4">
+          <motion.div className="space-y-3" initial="hidden" animate="visible" variants={listVariants}>
             {orders.map(order => {
               const total = computeOrderTotal(order)
-              const statusBorder =
-                order.status === 'new' ? 'border-yellow-500'
-                  : order.status === 'processing' ? 'border-blue-500'
-                    : 'border-green-500'
               return (
-                <motion.div
+                <motion.article
                   key={order._id}
-                  className={`bg-white rounded shadow-sm p-4 border-l-4 ${statusBorder}`}
+                  className="surface shadow-card overflow-hidden"
                   variants={itemVariants}
                 >
-                  <div className="flex flex-wrap justify-between mb-2">
-                    <span className="font-medium">ID: {order._id}</span>
-                    <span className="text-sm text-gray-500">
-                      {dayjs(order.createdAt).format('DD.MM.YYYY HH:mm')}
-                    </span>
-                  </div>
-                  <div className="mb-2"><strong>Статус:</strong> {statusLabels[order.status]}</div>
-                  <div className="mb-4">
-                    <strong>Сума:</strong> <span className="text-green-600">{total} ₴</span>
-                  </div>
-                  <div className="font-medium mb-1">Товари:</div>
-                  <ul className="divide-y divide-gray-200">
+                  <header className="px-4 pt-4 pb-3 flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-headline tabular">{dayjs(order.createdAt).format('DD.MM.YYYY, HH:mm')}</p>
+                      <p className="text-caption text-label-tertiary truncate">№ {order._id}</p>
+                    </div>
+                    <Pill tone={orderStatusTone[order.status] || 'gray'}>{statusLabels[order.status]}</Pill>
+                  </header>
+                  <ul className="mx-4 hairline-t">
                     {order.products.map((p, i) => {
                       const prod = p.productId ?? p
                       const unit = round1(p.price ?? prod.price ?? 0)
                       const line = round1(unit * p.quantity)
                       return (
-                        <li key={i} className="flex justify-between items-start py-2">
-                          <span className="flex-1 break-words">
-                            {p.name ?? prod.name} × {p.quantity}
+                        <li key={i} className="flex justify-between items-start gap-3 py-2.5 [&+&]:hairline-t">
+                          <span className="flex-1 min-w-0 break-words text-subhead text-label">
+                            {p.name ?? prod.name} <span className="text-label-secondary tabular">× {p.quantity}</span>
                           </span>
-                          <div className="text-right">
-                            <div className="font-medium">{line} ₴</div>
-                            <div className="text-xs text-gray-600">
-                              [{p.quantity}×{unit}₴]
+                          <div className="text-right flex-shrink-0">
+                            <div className="text-subhead font-medium tabular">{line} ₴</div>
+                            <div className="text-caption text-label-secondary tabular">
+                              {p.quantity} × {unit} ₴
                             </div>
                           </div>
                         </li>
                       )
                     })}
                   </ul>
-                </motion.div>
+                  <footer className="px-4 py-3 bg-grouped/60 flex justify-between items-baseline hairline-t">
+                    <span className="text-subhead text-label-secondary">Сума</span>
+                    <span className="text-headline tabular">{total} ₴</span>
+                  </footer>
+                </motion.article>
               )
             })}
-          </div>
+          </motion.div>
         )}
-      </div>
+      </Section>
       {ConfirmUI}
     </div>
   )

@@ -1,9 +1,12 @@
 import React, { useState, useContext, useEffect } from 'react'
+import { createPortal } from 'react-dom'
+import { motion, AnimatePresence } from 'framer-motion'
 import { AuthContext } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { useNotification } from '../context/NotificationContext'
 import CollapsibleText from './CollapsibleText'
-import { FiShoppingCart, FiRotateCw } from 'react-icons/fi'
+import { FiShoppingBag, FiRotateCw, FiCheck, FiX } from 'react-icons/fi'
+import { Stepper, spring } from './ui'
 
 export default function ProductCard({ product }) {
   const minOrder = product.minOrder || 1
@@ -73,220 +76,185 @@ export default function ProductCard({ product }) {
     setTimeout(() => setShowZoomOverlay(false), 300)
   }
 
+  useEffect(() => {
+    if (!showZoomOverlay) return
+    const onKey = e => e.key === 'Escape' && closeZoom()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [showZoomOverlay])
+
+  const outOfStock = Number(displayPrice) === 0
+
   return (
     <>
-      <div
+      <article
         className={`
-          relative bg-white pb-2 rounded-xl overflow-hidden flex flex-col h-full
-          border transition
-          ${existing ? 'border-green-500 ring-1 ring-green-200' : 'border-gray-200'}
+          relative h-full flex flex-col bg-white rounded-3xl p-3 sm:p-3.5
+          shadow-card transition-[box-shadow] duration-300 ease-ios
+          ${existing ? 'shadow-[0_0_0_1.5px_rgba(30,107,58,0.55),0_4px_16px_rgba(0,0,0,0.04)]' : ''}
         `}
       >
-        {/*  IN CART */}
-        {existing && (
-          <span className="absolute top-2 right-2 bg-yellow-500 text-white text-xs px-2 py-0.5 rounded">
-            В кошику
-          </span>
-        )}
-
-        {/* IMAGE */}
-        <div
-          className="w-full aspect-square cursor-pointer overflow-hidden"
-          onClick={openZoom}
-        >
-          <img
-            src={imgSrc}
-            alt={product.name}
-            className="w-full h-full object-cover hover:scale-105 transition"
-          />
-        </div>
-
-        {/* TITLE */}
-        <div className="p-4">
-          <CollapsibleText
-            text={product.name}
-            maxChars={80}
-            className="text-sm sm:text-base font-medium text-gray-800"
-            moreLabel="…докладніше"
-            lessLabel="згорнути"
-          />
-        </div>
-        {/* PRICE BLOCK — FIXED HEIGHT, PERFECT ALIGNMENT */}
-        <div className="px-4 py-4 border-t border-gray-200 bg-white">
-          <div className="flex items-end justify-between gap-4 min-h-[76px]">
-
-            {Number(displayPrice) === 0 ? (
-              /* OUT OF STOCK */
-              <div className="w-full text-center">
-                <span className="text-sm text-red-600 font-semibold">
-                  Немає в наявності
-                </span>
-              </div>
-            ) : (
-              <>
-                {/* LEFT — lower price / placeholder */}
-                <div className="flex flex-col gap-1 min-w-[100px]">
-                  {hasBulkPrice ? (
-                    <>
-                      <span className="text-xs text-gray-500">
-                        Нижча ціна
-                      </span>
-
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={`font-semibold whitespace-nowrap leading-none
-                    text-lg
-                    sm:text-lg
-                    lg:text-xl
-                    ${isBulkActive ? 'text-green-700' : 'text-red-600'}
-                  `}
-                        >
-                          {product.wholesalePrice}
-                          <span className="text-sm ml-1">₴</span>
-                        </span>
-
-                        <span className="whitespace-nowrap text-xs text-gray-500 lg:text-sm">
-                          від {product.wholesaleMinQty} шт
-                        </span>
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <span className="text-xs text-transparent">.</span>
-                      <span className="text-lg text-transparent">.</span>
-                    </>
-                  )}
-                </div>
-
-                {/* RIGHT — current price */}
-                <div className="flex flex-col items-end text-right ml-auto gap-1 min-w-0 max-w-[55%]">
-                  <span className="text-xs text-gray-500">
-                    Поточна ціна
-                  </span>
-
-                  <span
-                    className="
-    font-bold text-green-700 leading-none
-    whitespace-nowrap
-    overflow-hidden
-    text-ellipsis
-    text-right
-
-    text-[clamp(1.3rem,5vw,2rem)]      /* phones */
-    md:text-[clamp(1.2rem,3vw,1.7rem)] /* tablets */
-    lg:text-[clamp(1.4rem,2.5vw,2rem)] /* desktop */
-  "
-                  >
-                    {displayPrice}
-                    <span className="text-sm ml-1">₴</span>
-                  </span>
-                </div>
-              </>
-            )}
-
-          </div>
-        </div>
-
-        {/* CONTROLS — CLEAN */}
-        {/* {Number(displayPrice) !== 0 ? ( */}
-        <div className="p-4 h-[56px] flex items-center justify-between gap-3">
-          {/* Quantity */}
-          <div className="flex items-center border rounded-md h-10 overflow-hidden">
-            <button
-              onClick={() => changeQty(-1)}
-              className="w-8 h-full hover:bg-gray-100 shrink-0"
-            >−</button>
-            <input
-              type="number"
-              value={quantity}
-              onChange={e => {
-                const v = e.target.value
-                if (v === '') setQuantity('')
-                else if (/^\d+$/.test(v)) setQuantity(+v)
-              }}
-              onBlur={() => quantity === '' && setQuantity(minOrder)}
-              className="w-12 h-8 text-center border-x outline-none appearance-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [-moz-appearance:textfield]"
-            />
-            <button
-              onClick={() => changeQty(1)}
-              className="w-8 h-full hover:bg-gray-100 shrink-0"
-            >+</button>
-          </div>
-
-          {/* Button — WHITE, BORDER */}
+        {/* Phone: image left + text right. Tablet/desktop: stacked card. */}
+        <div className="flex gap-3 sm:flex-col sm:gap-3 flex-1">
+          {/* IMAGE */}
           <button
-            onClick={handleAddToCart}
-            aria-label={existing ? 'Оновити кошик' : 'Додати до кошика'}
-            className={`
-    relative
-    h-10 w-full max-w-[114px]
-    rounded-md
-    flex items-center justify-center
-    font-medium
-    transition
-    ${existing
-                ? `
-        bg-white
-        border border-green-600
-        text-green-600
-        hover:bg-green-50
-      `
-                : `
-        bg-green-600
-        border border-green-600
-        text-white
-        hover:bg-green-700
-      `
-              }
-  `}
-          >
-            {/* CENTERED ICON */}
-            <span className="absolute inset-0 flex items-center justify-center">
-              <FiShoppingCart className="w-5 h-5" />
-            </span>
-
-            {/* REFRESH BADGE — stays top-right */}
-            {existing && (
-              <span
-                className="
-        absolute -top-1 -right-1
-        w-5 h-5
-        rounded-full
-        bg-green-600
-        text-white
-        flex items-center justify-center
-        shadow
-      "
-              >
-                <FiRotateCw className="w-3 h-3" />
-              </span>
-            )}
-          </button>
-
-
-
-
-        </div>
-        {/* ) : (<div className="p-4 h-[56px] flex items-center justify-between gap-3"></div>)} */}
-      </div>
-
-      {/* ZOOM OVERLAY */}
-      {
-        showZoomOverlay && (
-          <div
-            className={`fixed inset-0 bg-black bg-opacity-80 flex items-center justify-center z-50 transition
-            ${isZoomed ? 'opacity-100' : 'opacity-0 pointer-events-none'}
-          `}
-            onClick={closeZoom}
+            type="button"
+            onClick={openZoom}
+            aria-label={`Збільшити фото: ${product.name}`}
+            className="relative w-[104px] h-[104px] sm:w-full sm:h-auto sm:aspect-square flex-shrink-0 rounded-2xl overflow-hidden bg-fill group"
           >
             <img
               src={imgSrc}
               alt={product.name}
-              className="max-h-[80vh] object-contain rounded"
+              loading="lazy"
+              decoding="async"
+              className="w-full h-full object-cover transition-transform duration-500 ease-ios-out group-hover:scale-[1.04]"
             />
+
+            {/*  IN CART */}
+            <AnimatePresence>
+              {existing && (
+                <motion.span
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.8 }}
+                  transition={spring}
+                  className="absolute top-1.5 left-1.5 inline-flex items-center gap-1 h-6 pl-1.5 pr-2 rounded-full bg-tint text-white text-caption font-semibold shadow"
+                >
+                  <FiCheck size={12} strokeWidth={3} />
+                  <span className="hidden sm:inline">В кошику</span>
+                </motion.span>
+              )}
+            </AnimatePresence>
+          </button>
+
+          {/* TEXT + PRICE */}
+          <div className="flex-1 min-w-0 flex flex-col">
+            <CollapsibleText
+              text={product.name}
+              maxChars={80}
+              lineHeight={21}
+              className="text-subhead sm:text-callout font-medium text-label"
+              moreLabel="Докладніше"
+              lessLabel="Згорнути"
+            />
+
+            <div className="mt-auto pt-1">
+              {outOfStock ? (
+                /* OUT OF STOCK */
+                <span className="inline-flex h-7 items-center px-2.5 rounded-full bg-fill text-footnote font-semibold text-label-secondary">
+                  Немає в наявності
+                </span>
+              ) : (
+                <>
+                  {/* current price */}
+                  <div className="flex items-baseline gap-1.5 flex-wrap">
+                    <motion.span
+                      key={displayPrice}
+                      initial={{ opacity: 0.4, y: -3 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={spring}
+                      className={`text-title2 tabular ${isBulkActive ? 'text-tint' : 'text-label'}`}
+                    >
+                      {displayPrice}
+                      <span className="text-callout font-semibold ml-0.5">₴</span>
+                    </motion.span>
+                    {isBulkActive && (
+                      <span className="text-footnote text-label-tertiary line-through tabular">{product.price} ₴</span>
+                    )}
+                  </div>
+
+                  {/* lower (wholesale) price */}
+                  {hasBulkPrice ? (
+                    <p className={`mt-0.5 text-footnote tabular transition-colors duration-300 ${isBulkActive ? 'text-tint' : 'text-gold'}`}>
+                      {isBulkActive ? (
+                        <>Нижча ціна від {product.wholesaleMinQty} шт</>
+                      ) : (
+                        <>
+                          {product.wholesalePrice} ₴ від {product.wholesaleMinQty} шт
+                          {remainingToBulk > 0 && remainingToBulk < product.wholesaleMinQty && (
+                            <span className="text-label-secondary"> · ще {remainingToBulk}</span>
+                          )}
+                        </>
+                      )}
+                    </p>
+                  ) : (
+                    <p className="mt-0.5 text-footnote text-transparent select-none" aria-hidden="true">.</p>
+                  )}
+                </>
+              )}
+            </div>
           </div>
-        )
-      }
+        </div>
+
+        {/* CONTROLS */}
+        <div className="mt-3 flex items-center gap-2">
+          <Stepper
+            size="sm"
+            value={quantity}
+            min={minOrder}
+            onDecrement={() => changeQty(-1)}
+            onIncrement={() => changeQty(1)}
+            onChange={e => {
+              const v = e.target.value
+              if (v === '') setQuantity('')
+              else if (/^\d+$/.test(v)) setQuantity(+v)
+            }}
+            onBlur={() => quantity === '' && setQuantity(minOrder)}
+          />
+
+          <motion.button
+            type="button"
+            onClick={handleAddToCart}
+            aria-label={existing ? 'Оновити кошик' : 'Додати до кошика'}
+            whileTap={{ scale: 0.95 }}
+            transition={spring}
+            className={`
+              flex-1 min-w-0 h-9 rounded-full inline-flex items-center justify-center gap-1.5
+              text-subhead font-semibold transition-colors duration-200
+              ${existing
+                ? 'bg-tint-soft text-tint hover:bg-[rgba(30,107,58,0.16)]'
+                : 'bg-tint text-white hover:bg-tint-pressed'}
+            `}
+          >
+            {existing ? <FiRotateCw size={15} /> : <FiShoppingBag size={16} />}
+            <span className="truncate">{existing ? 'Оновити' : 'У кошик'}</span>
+          </motion.button>
+        </div>
+      </article>
+
+      {/* ZOOM OVERLAY */}
+      {showZoomOverlay && createPortal(
+        <div
+          className={`fixed inset-0 z-[60] flex items-center justify-center p-4 sm:p-10 transition-[opacity,backdrop-filter] duration-300 ease-ios
+            ${isZoomed ? 'opacity-100 bg-black/75 backdrop-blur-md' : 'opacity-0 pointer-events-none bg-black/0'}
+          `}
+          onClick={closeZoom}
+          role="dialog"
+          aria-modal="true"
+          aria-label={product.name}
+        >
+          <img
+            src={imgSrc}
+            alt={product.name}
+            className={`max-h-[80vh] max-w-full object-contain rounded-2xl shadow-2xl transition-transform duration-300 ease-ios-out ${isZoomed ? 'scale-100' : 'scale-90'}`}
+          />
+          <button
+            type="button"
+            onClick={closeZoom}
+            aria-label="Закрити"
+            className="absolute right-4 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25 transition-colors"
+            style={{ top: 'calc(env(safe-area-inset-top) + 16px)' }}
+          >
+            <FiX size={20} />
+          </button>
+          <p className={`absolute inset-x-0 bottom-0 px-6 text-center text-subhead text-white/85 transition-opacity duration-300 ${isZoomed ? 'opacity-100' : 'opacity-0'}`}
+            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)' }}>
+            {product.name}
+          </p>
+        </div>,
+        document.body
+      )}
     </>
   )
 }

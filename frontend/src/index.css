@@ -6,13 +6,18 @@
   html,
   body,
   #root {
-    height: 100%;
+    min-height: 100%;
     margin: 0;
   }
 
   html {
     overflow-y: scroll;
-    scrollbar-gutter: stable both-edges;
+    scrollbar-gutter: stable;
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    background: theme('colors.grouped');
   }
 
   html::-webkit-scrollbar,
@@ -27,6 +32,45 @@
     scrollbar-width: none;
     -ms-overflow-style: none;
   }
+
+  body {
+    @apply font-sans text-body text-label bg-grouped;
+    /* No grey flash when tapping links/buttons on iOS */
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Smooth anchor/scroll-to-top, unless the user prefers reduced motion */
+  @media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
+  }
+
+  /* Visible keyboard focus only (not on tap/click) */
+  :focus { outline: none; }
+  :focus-visible {
+    outline: 3px solid rgba(30, 107, 58, 0.45);
+    outline-offset: 2px;
+    border-radius: 10px;
+  }
+
+  input, select, textarea, button {
+    font: inherit;
+    color: inherit;
+  }
+
+  /* iOS zooms into inputs below 16px; keep them at 16px+ on phones */
+  @media (max-width: 767px) {
+    input, select, textarea { font-size: 16px; }
+  }
+
+  /* Hide number spinners everywhere; steppers are custom */
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  input[type='number'] { -moz-appearance: textfield; }
+
+  img { -webkit-user-drag: none; }
 }
 
 @layer components {
@@ -36,16 +80,64 @@
   .content {
     @apply flex-grow px-2;
   }
-  footer {
-    @apply bg-primary text-secondary p-4;
-  }
-  header {
-    @apply bg-primary text-secondary;
-  }
   .responsive-table {
     @apply overflow-x-auto w-full;
   }
+
+  /* ---------- Materials (HIG "materials": translucent, blurred) ---------- */
+  .material-bar {
+    background: rgba(249, 249, 251, 0.78);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+  }
+  .material-thick {
+    background: rgba(255, 255, 255, 0.86);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    backdrop-filter: saturate(180%) blur(24px);
+  }
+
+  /* ---------- Surfaces ---------- */
+  .surface {
+    @apply bg-white rounded-2xl;
+  }
+  .hairline-b { box-shadow: inset 0 -0.5px 0 theme('colors.separator'); }
+  .hairline-t { box-shadow: inset 0 0.5px 0 theme('colors.separator'); }
+
+  /* ---------- Text fields (iOS filled style) ---------- */
+  .field {
+    @apply w-full h-11 px-4 rounded-xl bg-fill text-body text-label placeholder:text-label-tertiary
+           transition-[background-color,box-shadow] duration-200 ease-ios;
+  }
+  .field:focus {
+    @apply bg-white;
+    box-shadow: 0 0 0 3px rgba(30, 107, 58, 0.25), inset 0 0 0 1px rgba(30, 107, 58, 0.6);
+  }
+  .field-sm {
+    @apply h-9 px-3 rounded-lg text-subhead;
+  }
+
+  /* Native select styled as an iOS pop-up button */
+  .select {
+    @apply field pr-9 appearance-none cursor-pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%233C3C43' stroke-opacity='0.6' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 9l5-5 5 5M7 15l5 5 5-5'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+  }
+
+  /* Safe area padding for phones with a home indicator */
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+  .tabbar-space { height: calc(64px + env(safe-area-inset-bottom)); }
 }
+
+@layer utilities {
+  .tabular { font-variant-numeric: tabular-nums; }
+  .press { transition: transform 160ms cubic-bezier(0.25, 0.1, 0.25, 1), opacity 160ms; }
+  .press:active { transform: scale(0.97); }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { scrollbar-width: none; }
+}
+
+/* ---------- Print (price list) ---------- */
 @layer base {
   @media print {
     body * {
@@ -61,10 +153,17 @@
       left: 0;
       width: 100%;
     }
-    .print\\:hidden {
+    .print\:hidden {
       display: none !important;
     }
+    html, body { background: #fff; }
   }
+}
+
+/* iOS activity indicator bars */
+@keyframes activity-fade {
+  from { opacity: 1 }
+  to { opacity: 0.15 }
 }
 
 @keyframes fade-in {
@@ -72,5 +171,13 @@
   to { opacity: 1 }
 }
 .animate-fade-in {
-  animation: fade-in 0.4s ease forwards;
+  animation: fade-in 0.3s cubic-bezier(0.25, 0.1, 0.25, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -7,6 +7,8 @@ import { useNotification } from '../context/NotificationContext'
 import SearchSort from '../components/SearchSort'
 import ProductCard from '../components/ProductCard'
 import { categories } from '../constants/categories'
+import { PageHeader, Spinner, EmptyState, plural, listVariants, itemVariants } from '../components/ui'
+import { FiSearch } from 'react-icons/fi'
 
 export default function CategoryPage() {
     const { category: slug } = useParams()
@@ -19,13 +21,6 @@ export default function CategoryPage() {
     const [sort, setSort] = useState('date_new')
 
     const currentCategory = categories.find(c => c.slug === slug)
-    if (!currentCategory) {
-        return (
-            <p className="p-4 text-red-600">
-                Категорія «{slug}» не знайдена
-            </p>
-        )
-    }
 
     // 2) Fetch only this category’s products
     const fetchProducts = useCallback(async () => {
@@ -43,8 +38,14 @@ export default function CategoryPage() {
     }, [slug, addNotification])
 
     useEffect(() => {
-        fetchProducts()
-    }, [fetchProducts])
+        if (currentCategory) fetchProducts()
+    }, [fetchProducts, !!currentCategory])
+
+    if (!currentCategory) {
+        return (
+            <EmptyState title="Категорію не знайдено" text={`Категорія «${slug}» не існує.`} />
+        )
+    }
 
     // filter + search
     const filtered = products.filter(p =>
@@ -83,48 +84,13 @@ export default function CategoryPage() {
     })
 
 
-    const containerVariants = {
-        hidden: {},
-        visible: { transition: { staggerChildren: 0.1 } }
-    }
-    const cardVariants = {
-        hidden: { opacity: 0, y: 20 },
-        visible: { opacity: 1, y: 0 }
-    }
-
     return (
-        <div className="p-4 sm:p-6 bg-gray-50 min-h-screen">
-            {/* Header */}
-            <div className="flex items-center justify-between mb-6">
-                <motion.button
-                    onClick={() => navigate(-1)}
-                    className="flex-shrink-0 whitespace-nowrap flex items-center px-4 py-2 bg-white shadow rounded-lg border border-gray-200 hover:bg-gray-100 focus:outline-none"
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-                >
-                    <svg
-                        className="w-5 h-5 mr-2 text-gray-600"
-                        fill="none"
-                        stroke="currentColor"
-                        viewBox="0 0 24 24"
-                    >
-                        <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M15 19l-7-7 7-7"
-                        />
-                    </svg>
-                    <span className="text-gray-700 font-medium">Назад</span>
-                </motion.button>
-
-                <h1 className="flex-1 ml-4 text-2xl sm:text-3xl font-semibold text-gray-800 text-right">
-                    {currentCategory.name}
-                </h1>
-            </div>
+        <div>
+            <PageHeader
+                back
+                title={currentCategory.name}
+                subtitle={!loading ? `${products.length} ${plural(products.length, 'товар', 'товари', 'товарів')}` : ' '}
+            />
 
             {/* Search & Sort */}
             <SearchSort
@@ -134,28 +100,27 @@ export default function CategoryPage() {
                 onSort={setSort}
             />
 
-            {/* Loading Spinner */}
             {loading ? (
-                <div className="flex justify-center py-20">
-                    <motion.div
-                        className="w-12 h-12 border-4 border-gray-200 border-t-green-500 rounded-full"
-                        animate={{ rotate: 360 }}
-                        transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}
-                    />
-                </div>
+                <Spinner className="py-24" label="Завантаження товарів" />
+            ) : sorted.length === 0 ? (
+                <EmptyState
+                    icon={<FiSearch size={40} />}
+                    title={search ? 'Нічого не знайдено' : 'Поки що немає товарів'}
+                    text={search ? `За запитом «${search}» товарів немає.` : 'У цій категорії ще немає товарів.'}
+                />
             ) : (
-                <motion.div
-                        className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
-                    variants={containerVariants}
+                <motion.ul
+                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 lg:gap-5"
+                    variants={listVariants}
                     initial="hidden"
                     animate="visible"
                 >
                     {sorted.map(p => (
-                        <motion.div key={p._id} variants={cardVariants}>
+                        <motion.li key={p._id} variants={itemVariants} layout="position">
                             <ProductCard product={p} />
-                        </motion.div>
+                        </motion.li>
                     ))}
-                </motion.div>
+                </motion.ul>
             )}
         </div>
     )

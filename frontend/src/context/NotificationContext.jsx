@@ -4,6 +4,7 @@ import React, {
   useContext,
   useCallback,
 } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 
 export const NotificationContext = createContext();
 
@@ -32,24 +33,39 @@ export const NotificationProvider = ({ children }) => {
     <NotificationContext.Provider value={{ addNotification }}>
       {children}
 
-      <div className="fixed bottom-4 right-4 sm:right-6 sm:bottom-6 max-w-full sm:max-w-sm w-[90vw] sm:w-auto z-50 space-y-2 pointer-events-none">
-        {notifs.map(n => (
-          <div
-            key={n.id}
-            role="alert"
-            aria-live="polite"
-            className="pointer-events-auto animate-fade-in bg-green-600 text-white px-4 py-2 rounded-lg shadow-lg flex justify-between items-center"
-          >
-            <span className="text-sm">{n.msg}</span>
-            <button
-              onClick={() => removeNotification(n.id)}
-              className="ml-4 text-white hover:text-gray-200 font-bold"
-              aria-label="Закрити сповіщення"
+      {/* iOS-style banners: top centre, swipe up (or tap ×) to dismiss */}
+      <div
+        className="fixed inset-x-0 top-0 z-[80] flex flex-col items-center gap-2 px-3 pointer-events-none"
+        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 10px)' }}
+        aria-live="polite"
+      >
+        <AnimatePresence initial={false}>
+          {notifs.map(n => (
+            <motion.div
+              key={n.id}
+              layout
+              role="alert"
+              drag="y"
+              dragConstraints={{ top: 0, bottom: 0 }}
+              dragElastic={{ top: 0.6, bottom: 0.1 }}
+              onDragEnd={(_, info) => { if (info.offset.y < -24) removeNotification(n.id) }}
+              initial={{ opacity: 0, y: -32, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -24, scale: 0.96, transition: { duration: 0.2 } }}
+              transition={{ type: 'spring', stiffness: 480, damping: 34 }}
+              className="pointer-events-auto w-full max-w-sm flex items-center gap-3 pl-4 pr-1.5 py-1.5 min-h-[48px] rounded-2xl bg-[rgba(30,30,32,0.86)] text-white shadow-lift backdrop-blur-xl cursor-grab active:cursor-grabbing select-none"
             >
-              &times;
-            </button>
-          </div>
-        ))}
+              <span className="flex-1 text-subhead leading-snug py-1.5">{n.msg}</span>
+              <button
+                onClick={() => removeNotification(n.id)}
+                className="w-9 h-9 flex-shrink-0 rounded-full flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 transition-colors text-xl leading-none"
+                aria-label="Закрити сповіщення"
+              >
+                &times;
+              </button>
+            </motion.div>
+          ))}
+        </AnimatePresence>
       </div>
     </NotificationContext.Provider>
   );

@@ -1,13 +1,14 @@
 // frontend/src/pages/HomePage.jsx
-import React, { useState, useEffect } from 'react'
-import api from '../api/api'
+import React from 'react'
 import CategoryFilter from '../components/CategoryFilter'
+import { PageHeader, plural } from '../components/ui'
 import { categories } from '../constants/categories'
 
 export default function HomePage() {
 
   return (
-    <div className="w-full max-w-[1300px] mx-auto px-4 py-6 flex flex-col">
+    <div className="w-full flex flex-col">
+      <PageHeader title="Категорії" subtitle={`${categories.length} ${plural(categories.length, 'розділ', 'розділи', 'розділів')} каталогу`} />
       <CategoryFilter
         categories={[
           ...categories

@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
+import { FiArrowUp } from 'react-icons/fi'
+import { spring } from './ui'
 
 export default function ScrollToTopButton() {
     const [visible, setVisible] = useState(false)
@@ -17,29 +19,23 @@ export default function ScrollToTopButton() {
         window.scrollTo({ top: 0, behavior: 'smooth' })
     }
 
-    if (!visible) return null
     return (
-        <motion.button
-            onClick={scrollToTop}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed bottom-6 right-6 p-3 rounded-full shadow-lg border-2 border-primary bg-white hover:bg-gray-100 focus:outline-none z-50"
-            aria-label="Scroll to top"
-        >
-            <svg
-                className="w-6 h-6 text-primary"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-            >
-                <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M5 15l7-7 7 7"
-                />
-            </svg>
-        </motion.button>
+        <AnimatePresence>
+            {visible && (
+                <motion.button
+                    key="to-top"
+                    onClick={scrollToTop}
+                    initial={{ opacity: 0, scale: 0.6, y: 12 }}
+                    animate={{ opacity: 1, scale: 1, y: 0 }}
+                    exit={{ opacity: 0, scale: 0.6, y: 12 }}
+                    whileTap={{ scale: 0.9 }}
+                    transition={spring}
+                    className="fixed right-4 lg:right-6 z-40 w-11 h-11 rounded-full material-thick shadow-lift text-tint flex items-center justify-center print:hidden bottom-[calc(76px+env(safe-area-inset-bottom))] lg:bottom-6"
+                    aria-label="Вгору"
+                >
+                    <FiArrowUp size={20} strokeWidth={2.4} />
+                </motion.button>
+            )}
+        </AnimatePresence>
     )
 }
