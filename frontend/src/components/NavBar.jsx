@@ -20,6 +20,9 @@ import {
 } from 'react-icons/fi'
 import { spring } from './ui'
 
+// How far the selection bubble reaches past its tab on each side
+const BUBBLE_GROW = 4
+
 function CartBadge({ count, bounce, className = '' }) {
   return (
     <AnimatePresence>
@@ -277,13 +280,15 @@ function GlassTabBar({ links, bounce }) {
           {bubbleIndex !== -1 && (
             <motion.span
               aria-hidden="true"
-              className={`absolute top-1 bottom-1 rounded-full ${pressed ? 'liquid-lens' : 'bg-[rgba(118,118,128,0.14)]'}`}
-              initial={false}
-              animate={{
-                left: `calc(${(bubbleIndex * 100) / n}% + 4px - ${(bubbleIndex * 8) / n}px)`,
-                width: `calc(${100 / n}% - ${8 / n}px)`,
-                scale: pressed ? 1.16 : 1,
+              className={`absolute top-1 bottom-1 rounded-full transition-[left,width] duration-[420ms] ease-[cubic-bezier(0.32,1.25,0.5,1)] ${pressed ? 'liquid-lens' : 'bg-[rgba(118,118,128,0.14)]'}`}
+              style={{
+                // A little wider than its tab so long words get room on both
+                // sides; the end tabs grow inward only, inside the bar's curve.
+                left: `calc(${(bubbleIndex * 100) / n}% + 4px - ${(bubbleIndex * 8) / n}px - ${bubbleIndex === 0 ? 0 : BUBBLE_GROW}px)`,
+                width: `calc(${100 / n}% - ${8 / n}px + ${bubbleIndex === 0 || bubbleIndex === n - 1 ? BUBBLE_GROW : BUBBLE_GROW * 2}px)`,
               }}
+              initial={false}
+              animate={{ scale: pressed ? 1.16 : 1 }}
               transition={{ type: 'spring', stiffness: 520, damping: 38, mass: 0.8 }}
             />
           )}
