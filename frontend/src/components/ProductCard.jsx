@@ -230,36 +230,53 @@ export default function ProductCard({ product, layout = 'tile' }) {
     : savedKind === 'add' ? 'Додано'
     : 'В кошику'
 
-  const controls = (
-    <div className="flex items-center gap-2">
-      <Stepper
-        size={isTile ? 'lg' : 'md'}
-        disabled={outOfStock}
-        value={quantity}
-        min={minOrder}
-        onDecrement={() => changeQty(-1)}
-        onIncrement={() => changeQty(1)}
-        onChange={e => {
-          const v = e.target.value
-          if (v === '') setQuantity('')
-          else if (/^\d+$/.test(v)) {
-            if (+v > MAX_QTY) addNotification(`Максимум ${MAX_QTY} шт одного товару`)
-            setQuantity(Math.min(+v, MAX_QTY))
-          }
-        }}
-        onBlur={() => quantity === '' && setQuantity(minOrder)}
-      />
+  // Long totals step down so the row never overflows (e.g. 10 000 × 1 000 ₴)
+  const totalText = `${formatMoney(lineSum)} ₴`
+  const totalSize = totalText.length > 11 ? 'text-subhead' : totalText.length > 8 ? 'text-headline' : 'text-title3'
 
+  const controls = (
+    <div className="flex flex-col gap-3">
+      {/* Row 1: quantity on the left, the line total on the right, one centre line */}
+      <div className="flex items-center justify-between gap-3">
+        <Stepper
+          size={isTile ? 'lg' : 'md'}
+          disabled={outOfStock}
+          value={quantity}
+          min={minOrder}
+          onDecrement={() => changeQty(-1)}
+          onIncrement={() => changeQty(1)}
+          onChange={e => {
+            const v = e.target.value
+            if (v === '') setQuantity('')
+            else if (/^\d+$/.test(v)) {
+              if (+v > MAX_QTY) addNotification(`Максимум ${MAX_QTY} шт одного товару`)
+              setQuantity(Math.min(+v, MAX_QTY))
+            }
+          }}
+          onBlur={() => quantity === '' && setQuantity(minOrder)}
+        />
+        <div
+          className={`min-w-0 text-right leading-none ${outOfStock || safeQty <= 0 ? 'invisible' : ''}`}
+          aria-hidden={outOfStock || safeQty <= 0 || undefined}
+        >
+          <div className="text-caption text-label-secondary">Разом</div>
+          <div className={`mt-1 ${totalSize} font-semibold tabular whitespace-nowrap ${isBulkActive ? 'text-tint' : 'text-label'}`}>
+            {totalText}
+          </div>
+        </div>
+      </div>
+
+      {/* Row 2: one full-width action, single line */}
       <motion.button
         type="button"
         onClick={handleAddToCart}
         disabled={outOfStock}
-        aria-label={outOfStock ? 'Немає в наявності' : !existing ? 'Додати до кошика' : inSync ? 'Кількість у кошику актуальна' : 'Оновити кількість у кошику'}
+        aria-label={outOfStock ? 'Немає в наявності' : !existing ? `Додати до кошика, ${totalText}` : inSync ? 'Кількість у кошику актуальна' : `Оновити кількість у кошику, ${totalText}`}
         aria-disabled={inSync || undefined}
-        whileTap={outOfStock || inSync ? undefined : { scale: 0.93 }}
+        whileTap={outOfStock || inSync ? undefined : { scale: 0.97 }}
         transition={spring}
         className={`
-          ${showSaved ? 'btn-bounce' : ''} relative overflow-hidden flex-1 min-w-0 ${isTile ? 'h-11 text-body' : 'h-10 text-subhead'} rounded-full inline-flex items-center justify-center px-3
+          ${showSaved ? 'btn-bounce' : ''} relative overflow-hidden w-full ${isTile ? 'h-12 text-body' : 'h-10 text-subhead'} rounded-full inline-flex items-center justify-center px-4
           font-semibold transition-colors duration-200
           ${outOfStock
             ? 'bg-fill text-label-tertiary cursor-not-allowed'
@@ -273,27 +290,19 @@ export default function ProductCard({ product, layout = 'tile' }) {
           <span
             key={saved}
             aria-hidden
-            className={`btn-ripple absolute left-1/2 top-1/2 w-full aspect-square rounded-full pointer-events-none bg-tint/25`}
+            className="btn-ripple absolute left-1/2 top-1/2 w-full aspect-square rounded-full pointer-events-none bg-tint/25"
           />
         )}
-        {/* Centred content: label on top, line total under it */}
-        <span className="relative min-w-0 flex flex-col items-center justify-center leading-none">
-          <span
-              key={label}
-              className={`flex items-center gap-1.5 max-w-full ${mounted.current ? 'label-pop' : ''}`}
-            >
-              {!outOfStock && (
-                inSync ? <FiCheck size={isTile ? 17 : 15} strokeWidth={3} className="flex-shrink-0" />
-                : existing ? <FiRotateCw size={isTile ? 15 : 13} strokeWidth={2.5} className="flex-shrink-0" />
-                : <FiShoppingBag size={isTile ? 16 : 14} strokeWidth={2.5} className="flex-shrink-0" />
-              )}
-              <span className="truncate">
-                {label}
-              </span>
-            </span>
-          {!outOfStock && safeQty > 0 && (
-            <span className="mt-1 text-caption font-medium tabular opacity-75 truncate max-w-full">{formatMoney(lineSum)} ₴</span>
+        <span
+          key={label}
+          className={`relative flex items-center gap-2 min-w-0 ${mounted.current ? 'label-pop' : ''}`}
+        >
+          {!outOfStock && (
+            inSync ? <FiCheck size={isTile ? 18 : 15} strokeWidth={3} className="flex-shrink-0" />
+            : existing ? <FiRotateCw size={isTile ? 16 : 14} strokeWidth={2.5} className="flex-shrink-0" />
+            : <FiShoppingBag size={isTile ? 17 : 15} strokeWidth={2.5} className="flex-shrink-0" />
           )}
+          <span className="truncate">{label}</span>
         </span>
       </motion.button>
     </div>

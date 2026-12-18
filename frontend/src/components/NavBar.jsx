@@ -235,14 +235,23 @@ function GlassTabBar({ links, bounce }) {
   useEffect(() => {
     const list = listRef.current
     if (!list || compact) return
+    // Keep a clear gap around every word: shrink the text a little first,
+    // trim the side padding only on the narrowest phones.
+    const over = el => el.scrollWidth > el.clientWidth + 0.5
     const fit = () => list.querySelectorAll('[data-tab-label]').forEach(el => {
       el.style.fontSize = ''
-      for (let px = 10; px >= 8 && el.scrollWidth > el.clientWidth + 0.5; px -= 0.5) el.style.fontSize = px + 'px'
+      el.style.paddingInline = ''
+      for (let px = 10; px > 9 && over(el); px -= 0.5) el.style.fontSize = (px - 0.5) + 'px'
+      for (let pad = 5; pad >= 2 && over(el); pad--) el.style.paddingInline = pad + 'px'
+      for (let px = 8.5; px >= 8 && over(el); px -= 0.5) el.style.fontSize = px + 'px'
     })
+    let alive = true
     const raf = requestAnimationFrame(fit)
+    // The web font can load after the first pass and widen the words
+    document.fonts?.ready.then(() => alive && fit())
     const ro = new ResizeObserver(fit)
     ro.observe(list)
-    return () => { cancelAnimationFrame(raf); ro.disconnect() }
+    return () => { alive = false; cancelAnimationFrame(raf); ro.disconnect() }
   }, [n, compact])
 
   return (
@@ -308,7 +317,7 @@ function GlassTabBar({ links, bounce }) {
                         exit={{ opacity: 0, height: 0 }}
                         transition={{ duration: 0.18 }}
                         data-tab-label
-                        className={`block max-w-full whitespace-nowrap overflow-hidden pt-[3px] leading-[12px] font-semibold transition-colors duration-200 ${n >= 5 ? 'text-[10px] tracking-[-0.2px]' : 'text-[10px] tracking-[0.1px] px-1'} ${lit ? 'text-tint' : 'text-label'}`}
+                        className={`block max-w-full whitespace-nowrap overflow-hidden pt-[3px] leading-[12px] font-semibold transition-colors duration-200 ${n >= 5 ? 'text-[10px] tracking-[-0.2px] px-1.5' : 'text-[10px] tracking-[0.1px] px-1'} ${lit ? 'text-tint' : 'text-label'}`}
                       >
                         {label}
                       </motion.span>
