@@ -139,9 +139,13 @@ async function buildNewOrderLines(items) {
     if (!prod) {
       return { error: 'Деякі товари більше не доступні. Оновіть корзину.' }
     }
+    // Price 0 is how the shop marks a product as out of stock
+    if (!(Number(prod.price) > 0)) {
+      return { error: `Товару "${prod.name}" немає в наявності` }
+    }
     const min = prod.minOrder || 1
     if (qty < min) {
-      return { error: `Мінімальна кількість для "${prod.name}" — ${min}` }
+      return { error: `Мінімальна кількість для "${prod.name}": ${min}` }
     }
     if (qty > MAX_QTY) {
       return { error: 'Невірна кількість товару' }
@@ -151,7 +155,7 @@ async function buildNewOrderLines(items) {
 
   const total = round1(lines.reduce((s, l) => s + l.price * l.quantity, 0))
   if (total < MIN_ORDER_TOTAL) {
-    return { error: `Мінімальна сума замовлення — ${MIN_ORDER_TOTAL} ₴` }
+    return { error: `Мінімальна сума замовлення: ${MIN_ORDER_TOTAL} ₴` }
   }
   return { lines }
 }

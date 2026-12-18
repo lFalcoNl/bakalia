@@ -1,6 +1,6 @@
 // Shared UI building blocks, styled after Apple's Human Interface Guidelines.
 // They hold no business logic: pages pass values and handlers in.
-import React from 'react'
+import React, { useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { FiChevronLeft, FiSearch, FiX, FiChevronUp, FiChevronDown } from 'react-icons/fi'
@@ -182,8 +182,8 @@ export function SearchField({ value, onChange, placeholder = 'Пошук', class
 /* ---------------- Stepper (quantity) ---------------- */
 // Presentational only: the parent owns value and the rules.
 export function Stepper({ value, onDecrement, onIncrement, onChange, onBlur, min, size = 'md', label = 'Кількість' }) {
-  const h = size === 'sm' ? 'h-9' : 'h-10'
-  const w = size === 'sm' ? 'w-9' : 'w-10'
+  const h = size === 'sm' ? 'h-9' : size === 'lg' ? 'h-11' : 'h-10'
+  const w = size === 'sm' ? 'w-9' : size === 'lg' ? 'w-11' : 'w-10'
   return (
     <div className={cx('inline-flex items-center rounded-full bg-fill', h)} role="group" aria-label={label}>
       <motion.button
@@ -300,4 +300,65 @@ export function plural(n, one, few, many) {
   if (b === 1) return one
   if (b >= 2 && b <= 4) return few
   return many
+}
+
+/* iOS segmented control. The white thumb is measured in place and slides
+   between segments; it never animates on first render, so it cannot
+   "drop in" when the page appears. */
+export function SegmentedControl({ options, value, onSelect, ariaLabel, renderSuffix, className = '' }) {
+  const trackRef = useRef(null)
+  const btnRefs = useRef({})
+  const [thumb, setThumb] = useState(null)
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const el = btnRefs.current[value]
+      if (!el) return setThumb(null)
+      setThumb({ left: el.offsetLeft, width: el.offsetWidth })
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    if (trackRef.current) ro.observe(trackRef.current)
+    Object.values(btnRefs.current).forEach(b => b && ro.observe(b))
+    return () => ro.disconnect()
+  }, [value, options.length])
+
+  return (
+    <div
+      ref={trackRef}
+      className={`relative flex p-0.5 rounded-[10px] bg-fill h-10 ${className}`}
+      role="group"
+      aria-label={ariaLabel}
+    >
+      {thumb && (
+        <motion.span
+          aria-hidden="true"
+          className="absolute top-0.5 bottom-0.5 left-0 rounded-[8px] bg-white shadow-[0_3px_8px_rgba(0,0,0,0.12),0_3px_1px_rgba(0,0,0,0.04)]"
+          initial={false}
+          animate={{ x: thumb.left, width: thumb.width }}
+          transition={{ type: 'spring', stiffness: 500, damping: 40 }}
+        />
+      )}
+      {options.map(o => {
+        const active = o.key === value
+        return (
+          <button
+            key={o.key}
+            ref={el => { btnRefs.current[o.key] = el }}
+            type="button"
+            onClick={() => onSelect(o.key)}
+            aria-pressed={active}
+            aria-label={o.ariaLabel}
+            title={o.ariaLabel}
+            className={`relative z-[1] px-3 text-footnote rounded-[8px] transition-colors duration-200 ${active ? 'text-label font-semibold' : 'text-label-secondary font-medium hover:text-label'}`}
+          >
+            <span className="inline-flex items-center gap-0.5">
+              {o.label}
+              {active && renderSuffix ? renderSuffix(o) : null}
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
 }

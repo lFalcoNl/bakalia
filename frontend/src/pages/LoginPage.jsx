@@ -5,8 +5,10 @@ import { AuthContext } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import api from '../api/api';
 import { motion, AnimatePresence } from 'framer-motion';
-import AuthShell, { FieldGroup, groupInput } from '../components/ui/AuthShell';
+import AuthShell, { FieldGroup, groupInput, ApprovalNote } from '../components/ui/AuthShell';
 import { Button } from '../components/ui';
+import { PasswordField, PasswordStrength, MatchHint } from '../components/ui/PasswordField';
+import { passwordIsValid } from '../utils/passwordPolicy';
 
 export default function LoginPage() {
   const { login } = useContext(AuthContext);
@@ -43,6 +45,10 @@ export default function LoginPage() {
   const handleReset = async e => {
     e.preventDefault();
 
+    if (!passwordIsValid(newPassword)) {
+      addNotification('Пароль має містити щонайменше 8 символів, літери та цифри');
+      return;
+    }
     if (newPassword !== confirm) {
       addNotification('Паролі не збігаються');
       return;
@@ -51,7 +57,7 @@ export default function LoginPage() {
     setLoading(true);
     try {
       await api.post('/auth/forgot-password', { phone, newPassword, confirm });
-      addNotification('Запит на скидання створено. Очікуйте підтвердження.');
+      addNotification('Запит надіслано. Новий пароль запрацює після підтвердження адміністратором.');
       setIsReset(false);
     } catch (err) {
       addNotification(err.response?.data?.message || 'Не вдалося подати запит. Спробуйте пізніше.');
@@ -63,10 +69,7 @@ export default function LoginPage() {
 
   return (
     <AuthShell
-      title={isReset ? 'Відновлення пароля' : 'Вхід'}
-      subtitle={isReset
-        ? 'Вкажіть номер і новий пароль. Адміністратор підтвердить запит.'
-        : 'Бакалійний двір'}
+      title={isReset ? 'Новий пароль' : 'Вхід'}
     >
       <form onSubmit={isReset ? handleReset : handleLogin} className="space-y-5">
         <FieldGroup>
@@ -78,7 +81,7 @@ export default function LoginPage() {
               autoComplete="tel"
               value={phone}
               onChange={handlePhoneChange}
-              placeholder="+380XXXXXXXXX"
+              placeholder="Телефон"
               className={`${groupInput} tabular`}
               required
             />
@@ -94,23 +97,15 @@ export default function LoginPage() {
                 exit={{ opacity: 0, height: 0 }}
                 transition={{ duration: 0.25, ease: [0.25, 0.1, 0.25, 1] }}
               >
-                <input
-                  type="password"
-                  autoComplete="new-password"
+                <PasswordField
                   value={newPassword}
                   onChange={e => setNewPassword(e.target.value)}
-                  placeholder="Новий пароль (мін. 8 символів)"
-                  className={groupInput}
-                  required
+                  placeholder="Новий пароль"
                 />
-                <input
-                  type="password"
-                  autoComplete="new-password"
+                <PasswordField
                   value={confirm}
                   onChange={e => setConfirm(e.target.value)}
-                  placeholder="Підтвердіть пароль"
-                  className={groupInput}
-                  required
+                  placeholder="Повторіть пароль"
                 />
               </motion.div>
             ) : (
@@ -121,19 +116,35 @@ export default function LoginPage() {
                 exit={{ opacity: 0, height: 0 }}
                 transition={{ duration: 0.25, ease: [0.25, 0.1, 0.25, 1] }}
               >
-                <input
-                  type="password"
-                  autoComplete="current-password"
+                <PasswordField
                   value={password}
                   onChange={e => setPassword(e.target.value)}
                   placeholder="Пароль"
-                  className={groupInput}
-                  required
+                  autoComplete="current-password"
                 />
               </motion.div>
             )}
           </AnimatePresence>
         </FieldGroup>
+
+        <AnimatePresence initial={false}>
+          {isReset && (
+            <motion.div
+              key="strength"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.25, ease: [0.25, 0.1, 0.25, 1] }}
+              className="space-y-3 overflow-hidden"
+            >
+              <PasswordStrength password={newPassword} />
+              <MatchHint password={newPassword} confirm={confirm} />
+              <ApprovalNote>
+                Новий пароль запрацює лише після того, як адміністратор підтвердить запит. До цього діє старий пароль.
+              </ApprovalNote>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <Button type="submit" size="lg" disabled={loading} className="w-full">
           {loading

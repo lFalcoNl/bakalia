@@ -18,7 +18,7 @@ import {
   FiTrash2,
 } from 'react-icons/fi'
 import { useConfirm } from '../hooks/useConfirm'
-import { PageHeader, Spinner, SearchField, IconButton, Pill, EmptyState, orderStatusTone, plural, spring, listVariants, itemVariants } from '../components/ui'
+import { PageHeader, Spinner, SearchField, IconButton, Pill, EmptyState, SegmentedControl, orderStatusTone, plural, spring, listVariants, itemVariants } from '../components/ui'
 
 export default function AdminOrdersPage() {
   const { user } = useContext(AuthContext)
@@ -217,35 +217,23 @@ export default function AdminOrdersPage() {
           className="flex-1"
         />
         {/* Segmented sort control (works on every screen size) */}
-        <div className="flex p-0.5 rounded-[10px] bg-fill h-10 self-start sm:self-auto" role="group" aria-label="Сортування">
-          {sortOptions.map(o => {
-            const active = sortConfig.key === o.key
-            return (
-              <button
-                key={o.key}
-                type="button"
-                onClick={() => requestSort(o.key)}
-                aria-pressed={active}
-                className={`relative px-3 text-footnote font-medium rounded-[8px] transition-colors ${active ? 'text-label' : 'text-label-secondary hover:text-label'}`}
-              >
-                {active && (
-                  <motion.span layoutId="orders-sort" className="absolute inset-0 rounded-[8px] bg-white shadow-[0_1px_3px_rgba(0,0,0,0.12)]" transition={spring} />
-                )}
-                <span className="relative inline-flex items-center gap-0.5">
-                  {o.label}
-                  {active && (sortConfig.direction === 'asc' ? <FiChevronUp size={13} strokeWidth={3} /> : <FiChevronDown size={13} strokeWidth={3} />)}
-                </span>
-              </button>
-            )
-          })}
-        </div>
+        <SegmentedControl
+          ariaLabel="Сортування"
+          options={sortOptions}
+          value={sortConfig.key}
+          onSelect={requestSort}
+          className="self-start sm:self-auto"
+          renderSuffix={() => (sortConfig.direction === 'asc'
+            ? <FiChevronUp size={13} strokeWidth={3} />
+            : <FiChevronDown size={13} strokeWidth={3} />)}
+        />
       </div>
 
       {/* Loading State */}
       {ordersLoading ? (
         <Spinner className="py-16" label="Завантаження" />
       ) : filteredOrders.length === 0 ? (
-        <EmptyState title="Замовлень немає" text={searchTerm ? `За запитом «${searchTerm}» нічого не знайдено.` : 'Нові замовлення з’являться тут.'} />
+        <EmptyState title="Замовлень немає" text={searchTerm ? `За запитом «${searchTerm}» нічого не знайдено.` : undefined} />
       ) : (
         <motion.ul className="space-y-3" initial="hidden" animate="visible" variants={listVariants}>
           {filteredOrders.map((o, idx) => {

@@ -3,6 +3,7 @@ require('dotenv').config();
 const express = require('express');
 const mongoose = require('mongoose');
 const rateLimit = require('express-rate-limit');
+const helmet = require('helmet');
 const connectDB = require('./config/db');
 
 // Strip $-operators (e.g. {"$regex": ...}) from every query filter, so request
@@ -11,6 +12,9 @@ mongoose.set('sanitizeFilter', true);
 
 const app = express();
 app.disable('x-powered-by');
+// Standard security headers. The API is called from the Vercel site, so its
+// responses must stay readable cross-origin.
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
 // Render puts one proxy in front of the app; needed so rate limits see the real client IP.
 app.set('trust proxy', 1);
 

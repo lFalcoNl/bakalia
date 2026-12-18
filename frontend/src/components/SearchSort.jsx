@@ -1,7 +1,8 @@
 import React from 'react'
-import { SearchField } from './ui'
+import { FiGrid, FiList } from 'react-icons/fi'
+import { SearchField, SegmentedControl } from './ui'
 
-export default function SearchSort({ search, onSearch, sort, onSort }) {
+export default function SearchSort({ search, onSearch, sort, onSort, view, onView }) {
   return (
     <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 mb-5">
       <SearchField
@@ -11,7 +12,8 @@ export default function SearchSort({ search, onSearch, sort, onSort }) {
         className="flex-1"
       />
 
-      <label className="relative sm:w-56">
+      <div className="flex gap-2 sm:gap-3">
+      <label className="relative flex-1 sm:w-56 sm:flex-none">
         <span className="sr-only">Сортування</span>
         <select
           value={sort}
@@ -27,6 +29,20 @@ export default function SearchSort({ search, onSearch, sort, onSort }) {
           <option value="alpha_desc">Назва: Я → А</option>
         </select>
       </label>
+
+      {onView && (
+        <SegmentedControl
+          ariaLabel="Вигляд товарів"
+          value={view}
+          onSelect={onView}
+          className="flex-shrink-0"
+          options={[
+            { key: 'tile', label: <FiGrid size={17} />, ariaLabel: 'Великі картки' },
+            { key: 'list', label: <FiList size={18} />, ariaLabel: 'Список' },
+          ]}
+        />
+      )}
+      </div>
     </div>
   )
 }

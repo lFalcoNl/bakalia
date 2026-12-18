@@ -18,6 +18,14 @@ export default function CategoryPage() {
     const [products, setProducts] = useState([])
     const [loading, setLoading] = useState(true)
     const [search, setSearch] = useState('')
+    // Big tiles by default; the shopper's choice is remembered on this device
+    const [view, setView] = useState(() => {
+        try { return localStorage.getItem('productView') === 'list' ? 'list' : 'tile' } catch { return 'tile' }
+    })
+    const changeView = v => {
+        setView(v)
+        try { localStorage.setItem('productView', v) } catch { /* private mode */ }
+    }
     const [sort, setSort] = useState('date_new')
 
     const currentCategory = categories.find(c => c.slug === slug)
@@ -98,6 +106,8 @@ export default function CategoryPage() {
                 onSearch={setSearch}
                 sort={sort}
                 onSort={setSort}
+                view={view}
+                onView={changeView}
             />
 
             {loading ? (
@@ -106,18 +116,20 @@ export default function CategoryPage() {
                 <EmptyState
                     icon={<FiSearch size={40} />}
                     title={search ? 'Нічого не знайдено' : 'Поки що немає товарів'}
-                    text={search ? `За запитом «${search}» товарів немає.` : 'У цій категорії ще немає товарів.'}
+                    text={search ? `За запитом «${search}» товарів немає.` : undefined}
                 />
             ) : (
                 <motion.ul
-                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 lg:gap-5"
+                    className={view === 'list'
+                        ? 'grid grid-cols-1 lg:grid-cols-2 gap-3'
+                        : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 lg:gap-5'}
                     variants={listVariants}
                     initial="hidden"
                     animate="visible"
                 >
                     {sorted.map(p => (
                         <motion.li key={p._id} variants={itemVariants} layout="position">
-                            <ProductCard product={p} />
+                            <ProductCard product={p} layout={view} />
                         </motion.li>
                     ))}
                 </motion.ul>

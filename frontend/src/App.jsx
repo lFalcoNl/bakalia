@@ -5,6 +5,7 @@ import { MotionConfig, motion } from 'framer-motion'
 import NavBar from './components/NavBar'
 import Footer from './components/Footer'
 import PrivateRoute from './components/PrivateRoute'
+import ErrorBoundary from './components/ErrorBoundary'
 import ScrollToTopButton from './components/ScrollToTopButton'
 
 import HomePage from './pages/HomePage'
@@ -28,16 +29,17 @@ export default function App() {
       <div className="flex flex-col min-h-screen bg-grouped">
         <NavBar />
 
-        <ScrollToTop /> {/* 👈 обов’язково всередині Router, але над Routes */}
+        <ScrollToTop />
 
         <main className="flex-grow w-full max-w-[1300px] mx-auto px-4 pt-4 pb-8 sm:pt-6">
-          {/* Each page fades and rises in slightly, like a pushed view */}
+          {/* Pages cross-fade in place, like switching tabs on iOS (no vertical movement) */}
           <motion.div
             key={location.pathname}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.22, ease: [0.25, 0.1, 0.25, 1] }}
           >
+            <ErrorBoundary resetKey={location.pathname}>
             <Routes location={location}>
               {/* public */}
               <Route path="/login" element={<LoginPage />} />
@@ -60,8 +62,9 @@ export default function App() {
               </Route>
 
               {/* fallback */}
-              <Route path="*" element={<Navigate to="/login" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
+            </ErrorBoundary>
           </motion.div>
         </main>
 

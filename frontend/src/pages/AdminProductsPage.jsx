@@ -242,7 +242,7 @@ export default function AdminProductsPage() {
   const Label = ({ children }) => (
     <span className="block mb-1 px-1 text-footnote text-label-secondary">{children}</span>
   )
-  const dash = <span className="text-label-tertiary">—</span>
+  const dash = null
   const sortDir = sortConfig.direction
 
   const editActions = p => (
@@ -333,7 +333,6 @@ export default function AdminProductsPage() {
                     name="name"
                     value={form.name}
                     onChange={e => setForm({ ...form, name: e.target.value })}
-                    placeholder="Наприклад, Гречка 1 кг"
                     className="field"
                     required
                   />
@@ -429,7 +428,7 @@ export default function AdminProductsPage() {
                             : num,
                       })
                     }}
-                    placeholder="Менша за ціну"
+                    placeholder="Необов’язково"
                     className="field tabular"
                   />
                 </label>
@@ -445,11 +444,12 @@ export default function AdminProductsPage() {
                     value={form.wholesaleMinQty}
                     onChange={e => {
                       const v = e.target.value
-                      setForm({
-                        ...form,
-                        wholesaleMinQty:
-                          v === '' ? '' : Math.max(form.minOrder, Number(v)),
-                      })
+                      setForm({ ...form, wholesaleMinQty: v === '' ? '' : Number(v) })
+                    }}
+                    onBlur={() => {
+                      if (form.wholesaleMinQty !== '' && form.wholesaleMinQty < form.minOrder) {
+                        setForm(f => ({ ...f, wholesaleMinQty: f.minOrder }))
+                      }
                     }}
                     placeholder={`≥ ${form.minOrder}`}
                     className="field tabular"
@@ -494,7 +494,7 @@ export default function AdminProductsPage() {
       {productsLoading ? (
         <Spinner className="py-16" label="Завантаження товарів" />
       ) : displayed.length === 0 ? (
-        <EmptyState title="Нічого не знайдено" text={search ? `За запитом «${search}» товарів немає.` : 'Додайте перший товар.'} />
+        <EmptyState title="Нічого не знайдено" text={search ? `За запитом «${search}» товарів немає.` : undefined} />
       ) : (
         <>
           {/* Desktop table */}
@@ -675,8 +675,8 @@ export default function AdminProductsPage() {
                     <dl className="mt-3 grid grid-cols-4 gap-2 text-center">
                       <div className="rounded-xl bg-grouped py-1.5"><dt className="text-caption text-label-secondary">Ціна</dt><dd className="text-subhead font-semibold tabular">{p.price}</dd></div>
                       <div className="rounded-xl bg-grouped py-1.5"><dt className="text-caption text-label-secondary">Мін.</dt><dd className="text-subhead tabular">{p.minOrder}</dd></div>
-                      <div className="rounded-xl bg-grouped py-1.5"><dt className="text-caption text-label-secondary">Опт</dt><dd className="text-subhead tabular text-gold">{p.wholesalePrice || '—'}</dd></div>
-                      <div className="rounded-xl bg-grouped py-1.5"><dt className="text-caption text-label-secondary">Від</dt><dd className="text-subhead tabular">{p.wholesaleMinQty || '—'}</dd></div>
+                      <div className="rounded-xl bg-grouped py-1.5"><dt className="text-caption text-label-secondary">Опт</dt><dd className="text-subhead tabular text-gold">{p.wholesalePrice || <span className="text-label-tertiary">немає</span>}</dd></div>
+                      <div className="rounded-xl bg-grouped py-1.5"><dt className="text-caption text-label-secondary">Від</dt><dd className="text-subhead tabular">{p.wholesaleMinQty || <span className="text-label-tertiary">немає</span>}</dd></div>
                     </dl>
                   )}
                 </motion.li>

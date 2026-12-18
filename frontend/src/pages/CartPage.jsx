@@ -96,13 +96,13 @@ const getUnitPrice = (product, quantity) => {
       return
     }
     if (round1(totalPrice) < 2000) {
-      addNotification('Мінімальна сума замовлення — 2000 ₴')
+      addNotification('Мінімальна сума замовлення: 2000 ₴')
       return
     }
     for (const { product, quantity } of cart) {
       const min = product.minOrder || 1
       if (quantity < min) {
-        addNotification(`Мінімальна кількість для "${product.name}" — ${min}`)
+        addNotification(`Мінімальна кількість для "${product.name}": ${min}`)
         return
       }
     }
@@ -130,7 +130,7 @@ const getUnitPrice = (product, quantity) => {
   const changeQty = (productId, currentQty, minOrder = 1, delta) => {
     const next = currentQty + delta
     if (next < minOrder) {
-      addNotification(`Мінімальна кількість — ${minOrder}`)
+      addNotification(`Мінімальна кількість: ${minOrder}`)
       return
     }
     updateItem(productId, next)
@@ -139,7 +139,7 @@ const getUnitPrice = (product, quantity) => {
   const handleQtyBlur = (productId, minOrder = 1) => {
     let next = parseInt(qtyInputs[productId], 10) || 0
     if (next < minOrder) {
-      addNotification(`Мінімальна кількість — ${minOrder}`)
+      addNotification(`Мінімальна кількість: ${minOrder}`)
       next = minOrder
     }
     updateItem(productId, next)
@@ -194,7 +194,6 @@ const getUnitPrice = (product, quantity) => {
         <EmptyState
           icon={<FiShoppingBag size={44} strokeWidth={1.5} />}
           title="Кошик порожній"
-          text="Додайте товари з каталогу, і вони з’являться тут."
         >
           <Button variant="tinted" onClick={() => navigate('/')}>До каталогу</Button>
         </EmptyState>
@@ -277,7 +276,7 @@ const getUnitPrice = (product, quantity) => {
 
           {/* Summary & Actions: sticky above the tab bar on phones, side panel on desktop */}
           <motion.aside
-            className="sticky z-30 mt-4 lg:mt-0 bottom-[calc(64px+env(safe-area-inset-bottom))] lg:top-20 lg:bottom-auto"
+            className="sticky z-30 mt-4 lg:mt-0 bottom-[calc(var(--tabbar-clearance)-4px)] lg:top-20 lg:bottom-auto"
             initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={easeOut}
           >
             <div className="rounded-3xl material-thick shadow-lift lg:shadow-card p-4 sm:p-5">

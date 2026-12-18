@@ -1,8 +1,10 @@
 // frontend/src/components/NavBar.jsx
 // Desktop: translucent top bar with inline navigation.
-// Phones & tablets: compact top bar + iOS-style bottom tab bar.
+// Phones & tablets: compact top bar + floating "Liquid Glass" tab bar
+// (iOS 26 style: glass capsule, lens bubble that follows the finger,
+// shrinks while scrolling down).
 import React, { useContext, useState, useEffect, useRef } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { AuthContext } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
 import { motion, AnimatePresence } from 'framer-motion'
@@ -140,33 +142,168 @@ export default function NavBar() {
         </div>
       </header>
 
-      {/* ---------- Bottom tab bar (phones & tablets) ---------- */}
-      <nav
-        className="lg:hidden fixed bottom-0 inset-x-0 z-50 material-bar hairline-t pb-safe print:hidden"
-        aria-label="Навігація"
-      >
-        <ul className="flex items-stretch justify-around max-w-xl mx-auto h-[56px]">
-          {links.map(({ to, label, Icon, badge, end }) => (
-            <li key={to} className="flex-1">
-              <NavLink to={to} end={end} className="block h-full">
-                {({ isActive }) => (
-                  <motion.span
-                    whileTap={{ scale: 0.88 }}
-                    transition={spring}
-                    className={`flex flex-col items-center justify-center h-full gap-[3px] transition-colors duration-200 ${isActive ? 'text-tint' : 'text-label-secondary'}`}
-                  >
-                    <span className="relative">
-                      <Icon size={23} strokeWidth={isActive ? 2.4 : 1.9} />
-                      {to === '/cart' && <CartBadge count={badge} bounce={bounce} className="-top-1.5 -right-3" />}
-                    </span>
-                    <span className="text-[10px] leading-none font-medium tracking-[0.1px]">{label}</span>
-                  </motion.span>
-                )}
-              </NavLink>
-            </li>
-          ))}
-        </ul>
-      </nav>
+      {/* ---------- Floating Liquid Glass tab bar (phones & tablets) ---------- */}
+      <GlassTabBar links={links} bounce={bounce} />
     </>
+  )
+}
+
+/* Which tab owns the current path. Category pages belong to Home. */
+function activeIndexFor(pathname, links) {
+  const i = links.findIndex(l => (l.end ? pathname === l.to : pathname === l.to || pathname.startsWith(l.to + '/')))
+  if (i !== -1) return i
+  if (pathname.startsWith('/category/')) return links.findIndex(l => l.to === '/')
+  return -1
+}
+
+function GlassTabBar({ links, bounce }) {
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const listRef = useRef(null)
+  const drag = useRef({ active: false, moved: false, startX: 0 })
+  const suppressClick = useRef(false)
+  const [pressed, setPressed] = useState(false)
+  const [hoverIndex, setHoverIndex] = useState(null)
+  const [compact, setCompact] = useState(false)
+
+  const n = links.length
+  const activeIndex = activeIndexFor(pathname, links)
+  const bubbleIndex = pressed && hoverIndex !== null ? hoverIndex : activeIndex
+
+  // Shrink while scrolling down, grow back when scrolling up or near the top.
+  useEffect(() => {
+    let last = window.scrollY
+    let frame = 0
+    const onScroll = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const y = window.scrollY
+        const dy = y - last
+        if (y < 40) setCompact(false)
+        else if (dy > 8) setCompact(true)
+        else if (dy < -8) setCompact(false)
+        if (Math.abs(dy) > 8 || y < 40) last = y
+      })
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame) }
+  }, [])
+
+  useEffect(() => { setCompact(false) }, [pathname])
+
+  const indexAt = clientX => {
+    const r = listRef.current.getBoundingClientRect()
+    const i = Math.floor(((clientX - r.left) / r.width) * n)
+    return Math.max(0, Math.min(n - 1, i))
+  }
+
+  // Touch, hold and slide across the bar: the lens follows the finger
+  // and the tab under it opens on release.
+  const onPointerDown = e => {
+    if (e.button !== undefined && e.button !== 0) return
+    drag.current = { active: true, moved: false, startX: e.clientX }
+    setCompact(false)
+    setPressed(true)
+    setHoverIndex(indexAt(e.clientX))
+
+    const move = ev => {
+      if (!drag.current.active) return
+      if (Math.abs(ev.clientX - drag.current.startX) > 8) drag.current.moved = true
+      setHoverIndex(indexAt(ev.clientX))
+    }
+    const end = ev => {
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+      const wasDrag = drag.current.moved && ev.type === 'pointerup'
+      drag.current.active = false
+      setPressed(false)
+      setHoverIndex(null)
+      if (wasDrag) {
+        suppressClick.current = true
+        setTimeout(() => { suppressClick.current = false }, 350)
+        const target = links[indexAt(ev.clientX)]
+        if (target && target.to !== pathname) navigate(target.to)
+      }
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
+  }
+
+  return (
+    <div
+      className="lg:hidden fixed inset-x-0 z-50 flex justify-center px-4 pointer-events-none print:hidden"
+      style={{ bottom: 'var(--tabbar-offset)' }}
+    >
+      <motion.nav
+        aria-label="Навігація"
+        className="liquid-glass pointer-events-auto rounded-full w-full max-w-[440px]"
+        animate={{ height: compact ? 50 : 64, scale: compact ? 0.94 : 1, y: compact ? 4 : 0 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+        style={{ originY: 1 }}
+      >
+        <ul
+          ref={listRef}
+          onPointerDown={onPointerDown}
+          onClickCapture={e => { if (suppressClick.current) { e.preventDefault(); e.stopPropagation() } }}
+          className="relative z-[1] grid h-full p-1 select-none touch-none"
+          style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}
+        >
+          {/* Selection bubble: soft grey at rest, a clear magnifying lens while touched */}
+          {bubbleIndex !== -1 && (
+            <motion.span
+              aria-hidden="true"
+              className={`absolute top-1 bottom-1 rounded-full ${pressed ? 'liquid-lens' : 'bg-[rgba(118,118,128,0.14)]'}`}
+              initial={false}
+              animate={{
+                left: `calc(${(bubbleIndex * 100) / n}% + 4px - ${(bubbleIndex * 8) / n}px)`,
+                width: `calc(${100 / n}% - ${8 / n}px)`,
+                scale: pressed ? 1.16 : 1,
+              }}
+              transition={{ type: 'spring', stiffness: 520, damping: 38, mass: 0.8 }}
+            />
+          )}
+
+          {links.map(({ to, label, Icon, badge, end }, i) => {
+            const lit = i === bubbleIndex
+            return (
+              <li key={to} className="relative min-w-0">
+                <NavLink
+                  to={to}
+                  end={end}
+                  draggable={false}
+                  aria-current={i === activeIndex ? 'page' : undefined}
+                  className="flex flex-col items-center justify-center h-full rounded-full outline-offset-[-2px]"
+                >
+                  <motion.span
+                    animate={{ scale: pressed && lit ? 1.14 : 1, y: compact ? 0 : -1 }}
+                    transition={{ type: 'spring', stiffness: 520, damping: 30 }}
+                    className={`relative flex transition-colors duration-200 ${lit ? 'text-tint' : 'text-label'}`}
+                  >
+                    <Icon size={compact ? 21 : 22} strokeWidth={lit ? 2.4 : 1.9} />
+                    {to === '/cart' && <CartBadge count={badge} bounce={bounce} className="-top-1.5 -right-3" />}
+                  </motion.span>
+                  <AnimatePresence initial={false}>
+                    {!compact && (
+                      <motion.span
+                        key="label"
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.18 }}
+                        className={`block max-w-full truncate px-1 pt-[3px] text-[10px] leading-[12px] font-semibold tracking-[0.1px] transition-colors duration-200 ${lit ? 'text-tint' : 'text-label'}`}
+                      >
+                        {label}
+                      </motion.span>
+                    )}
+                  </AnimatePresence>
+                </NavLink>
+              </li>
+            )
+          })}
+        </ul>
+      </motion.nav>
+    </div>
   )
 }

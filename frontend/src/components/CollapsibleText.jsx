@@ -8,7 +8,8 @@ export default function CollapsibleText({
     moreLabel = '…докладніше',
     lessLabel = 'згорнути',
     lineHeight = 24,
-    maxLines = 2
+    maxLines = 2,
+    reserveSpace = true
 }) {
     const [showModal, setShowModal] = useState(false)
     const [shouldCollapse, setShouldCollapse] = useState(false)
@@ -21,13 +22,21 @@ export default function CollapsibleText({
     const reserveButtonHeight = 20 // height for "...докладніше" even if hidden
     const totalReservedHeight = maxTextHeight + reserveButtonHeight
 
+    // Re-measure whenever the card width changes (window resize, rotation,
+    // switching between tiles and list), so "more" appears exactly when the
+    // text is actually cut off.
     useEffect(() => {
-        if (containerRef.current && measureRef.current) {
-            const width = containerRef.current.getBoundingClientRect().width
-            measureRef.current.style.width = `${width}px`
-            const fullHeight = measureRef.current.scrollHeight
-            if (fullHeight > maxTextHeight + 2) setShouldCollapse(true)
+        const container = containerRef.current
+        const measure = measureRef.current
+        if (!container || !measure) return
+        const check = () => {
+            measure.style.width = `${container.getBoundingClientRect().width}px`
+            setShouldCollapse(measure.scrollHeight > maxTextHeight + 2)
         }
+        check()
+        const ro = new ResizeObserver(check)
+        ro.observe(container)
+        return () => ro.disconnect()
     }, [text, maxTextHeight])
 
     const openModal = () => {
@@ -43,7 +52,7 @@ export default function CollapsibleText({
             <div
                 ref={containerRef}
                 className={`relative overflow-visible ${className}`}
-                style={{ minHeight: `${totalReservedHeight}px` }}
+                style={reserveSpace ? { minHeight: `${totalReservedHeight}px` } : undefined}
             >
                 <p
                     className="whitespace-pre-wrap break-words"
@@ -59,7 +68,7 @@ export default function CollapsibleText({
                 </p>
 
                 {/* Even when button is hidden, we reserve height here */}
-                <div style={{ height: `${reserveButtonHeight}px` }}>
+                <div style={reserveSpace || shouldCollapse ? { height: `${reserveButtonHeight}px` } : undefined}>
                     {shouldCollapse && (
                         <button
                             type="button"

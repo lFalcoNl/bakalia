@@ -3,6 +3,12 @@
 @tailwind utilities;
 
 @layer base {
+  :root {
+    /* Floating tab bar: sits just above the home indicator. */
+    --tabbar-offset: max(calc(env(safe-area-inset-bottom) - 10px), 12px);
+    --tabbar-clearance: calc(64px + var(--tabbar-offset) + 12px);
+  }
+
   html,
   body,
   #root {
@@ -126,10 +132,66 @@
 
   /* Safe area padding for phones with a home indicator */
   .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
-  .tabbar-space { height: calc(64px + env(safe-area-inset-bottom)); }
+  .tabbar-space { height: var(--tabbar-clearance); }
+
+  /* ---- Liquid Glass (iOS 26 tab bar material) ----
+     Translucent body, strong blur with saturation, a bright specular rim
+     that is lighter on the top-left edge, a soft top sheen and a floating shadow. */
+  .liquid-glass {
+    position: relative;
+    isolation: isolate;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.58) 0%, rgba(255, 255, 255, 0.42) 100%);
+    -webkit-backdrop-filter: blur(14px) saturate(190%) brightness(1.06);
+    backdrop-filter: blur(14px) saturate(190%) brightness(1.06);
+    box-shadow:
+      0 12px 32px -8px rgba(0, 0, 0, 0.22),
+      0 2px 8px rgba(0, 0, 0, 0.06),
+      inset 0 1px 1px rgba(255, 255, 255, 0.9),
+      inset 0 -1px 1px rgba(255, 255, 255, 0.3),
+      inset 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+  }
+  .liquid-glass::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(255, 255, 255, 0.15) 35%, rgba(255, 255, 255, 0) 55%, rgba(255, 255, 255, 0.55) 100%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+  .liquid-glass::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border-radius: inherit;
+    background: radial-gradient(120% 70% at 50% -20%, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0) 60%);
+    pointer-events: none;
+  }
+  /* The lens that appears under a finger: clearer glass, bright rim, lifted. */
+  .liquid-lens {
+    background: rgba(255, 255, 255, 0.28);
+    -webkit-backdrop-filter: blur(2px) saturate(170%) brightness(1.08);
+    backdrop-filter: blur(2px) saturate(170%) brightness(1.08);
+    box-shadow:
+      0 8px 22px -4px rgba(0, 0, 0, 0.22),
+      inset 0 1px 1px rgba(255, 255, 255, 1),
+      inset 0 -1px 2px rgba(255, 255, 255, 0.5),
+      inset 0 0 0 0.5px rgba(255, 255, 255, 0.8),
+      inset 0 0 12px rgba(255, 255, 255, 0.35);
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .liquid-glass { background: rgba(250, 250, 252, 0.97); }
+    .liquid-lens { background: rgba(255, 255, 255, 0.9); }
+  }
 }
 
 @layer utilities {
+  .animate-caret { animation: caret-blink 1s steps(1, end) infinite; }
   .tabular { font-variant-numeric: tabular-nums; }
   .press { transition: transform 160ms cubic-bezier(0.25, 0.1, 0.25, 1), opacity 160ms; }
   .press:active { transform: scale(0.97); }
@@ -180,4 +242,9 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+@keyframes caret-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
 }

@@ -2,11 +2,11 @@
 const User = require('../models/User')
 const bcrypt = require('bcryptjs')
 const jwt = require('jsonwebtoken')
+const { checkPassword } = require('../utils/passwordPolicy')
 
 // Only accept plain strings from the request body. Objects such as
 // {"$regex": "..."} would otherwise be passed to MongoDB as query operators.
 const str = v => (typeof v === 'string' ? v.trim() : null)
-const MIN_PASSWORD = 8
 const MAX_FIELD = 200
 
 // Compared against when the phone is not found, so that "no such user" takes
@@ -25,8 +25,9 @@ exports.register = async (req, res) => {
   if ([surname, street, phone].some(v => v.length > MAX_FIELD)) {
     return res.status(400).json({ message: 'Занадто довге значення' })
   }
-  if (password.length < MIN_PASSWORD) {
-    return res.status(400).json({ message: `Пароль має містити щонайменше ${MIN_PASSWORD} символів` })
+  const passwordProblem = checkPassword(password)
+  if (passwordProblem) {
+    return res.status(400).json({ message: passwordProblem })
   }
   try {
     if (await User.findOne({ phone })) {
@@ -98,8 +99,9 @@ exports.forgotPassword = async (req, res) => {
   if (newPassword !== confirm) {
     return res.status(400).json({ message: 'Паролі не співпадають' })
   }
-  if (newPassword.length < MIN_PASSWORD) {
-    return res.status(400).json({ message: `Пароль має містити щонайменше ${MIN_PASSWORD} символів` })
+  const passwordProblem = checkPassword(newPassword)
+  if (passwordProblem) {
+    return res.status(400).json({ message: passwordProblem })
   }
   try {
     const user = await User.findOne({ phone })
