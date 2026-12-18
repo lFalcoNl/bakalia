@@ -172,6 +172,7 @@ function GlassTabBar({ links, bounce }) {
   const n = links.length
   const activeIndex = activeIndexFor(pathname, links)
   const bubbleIndex = pressed && hoverIndex !== null ? hoverIndex : activeIndex
+  const edge = bubbleIndex === 0 || bubbleIndex === n - 1
 
   // Shrink while scrolling down, grow back when scrolling up or near the top.
   useEffect(() => {
@@ -282,10 +283,10 @@ function GlassTabBar({ links, bounce }) {
               aria-hidden="true"
               className={`absolute top-1 bottom-1 rounded-full transition-[left,width] duration-[420ms] ease-[cubic-bezier(0.32,1.25,0.5,1)] ${pressed ? 'liquid-lens' : 'bg-[rgba(118,118,128,0.14)]'}`}
               style={{
-                // A little wider than its tab so long words get room on both
-                // sides; the end tabs grow inward only, inside the bar's curve.
-                left: `calc(${(bubbleIndex * 100) / n}% + 4px - ${(bubbleIndex * 8) / n}px - ${bubbleIndex === 0 ? 0 : BUBBLE_GROW}px)`,
-                width: `calc(${100 / n}% - ${8 / n}px + ${bubbleIndex === 0 || bubbleIndex === n - 1 ? BUBBLE_GROW : BUBBLE_GROW * 2}px)`,
+                // Middle tabs: a little wider than the tab on both sides.
+                // End tabs sit exactly on their tab, so the word stays centred.
+                left: `calc(${(bubbleIndex * 100) / n}% + 4px - ${(bubbleIndex * 8) / n}px - ${edge ? 0 : BUBBLE_GROW}px)`,
+                width: `calc(${100 / n}% - ${8 / n}px + ${edge ? 0 : BUBBLE_GROW * 2}px)`,
               }}
               initial={false}
               animate={{ scale: pressed ? 1.16 : 1 }}
