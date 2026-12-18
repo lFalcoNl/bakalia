@@ -53,9 +53,8 @@
   /* Visible keyboard focus only (not on tap/click) */
   :focus { outline: none; }
   :focus-visible {
-    outline: 3px solid rgba(30, 107, 58, 0.45);
+    outline: 2px solid rgba(30, 107, 58, 0.5);
     outline-offset: 2px;
-    border-radius: 10px;
   }
 
   input, select, textarea, button {
@@ -133,6 +132,31 @@
   /* Safe area padding for phones with a home indicator */
   .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
   .tabbar-space { height: var(--tabbar-clearance); }
+
+  /* Cart button feedback: plain CSS so it always finishes */
+  .btn-ripple {
+    transform: translate(-50%, -50%) scale(0);
+    animation: btn-ripple 0.6s ease-out forwards;
+  }
+  @keyframes btn-ripple {
+    from { transform: translate(-50%, -50%) scale(0); opacity: 1; }
+    to   { transform: translate(-50%, -50%) scale(1.6); opacity: 0; }
+  }
+  .btn-bounce { animation: btn-bounce 0.42s cubic-bezier(0.34, 1.56, 0.64, 1); }
+  @keyframes btn-bounce {
+    0% { transform: scale(0.93); }
+    55% { transform: scale(1.04); }
+    100% { transform: scale(1); }
+  }
+  .label-pop { animation: label-pop 0.22s ease-out; }
+  @keyframes label-pop {
+    from { transform: translateY(6px); opacity: 0; }
+    to   { transform: translateY(0); opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .btn-ripple, .btn-bounce, .label-pop { animation: none; }
+    .btn-ripple { display: none; }
+  }
 
   /* ---- Liquid Glass (iOS 26 tab bar material) ----
      Translucent body, strong blur with saturation, a bright specular rim

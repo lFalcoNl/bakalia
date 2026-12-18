@@ -20,6 +20,19 @@ export default function ProductCard({ product, layout = 'tile' }) {
   const [quantity, setQuantity] = useState(initialQty)
   const [showZoomOverlay, setShowZoomOverlay] = useState(false)
   const [isZoomed, setIsZoomed] = useState(false)
+  // Bumps on every successful add/update to play the button confirmation
+  const [saved, setSaved] = useState(0)
+  const [showSaved, setShowSaved] = useState(false)
+  // Last action done from this card: 'add' | 'upd' | null (in cart from before)
+  const [savedKind, setSavedKind] = useState(null)
+  const mounted = React.useRef(false)
+  useEffect(() => { mounted.current = true }, [])
+  useEffect(() => {
+    if (!saved) return
+    setShowSaved(true)
+    const t = setTimeout(() => setShowSaved(false), 1300)
+    return () => clearTimeout(t)
+  }, [saved])
 
   // ---------- BULK LOGIC (UNCHANGED) ----------
   const hasBulkPrice =
@@ -40,6 +53,9 @@ export default function ProductCard({ product, layout = 'tile' }) {
     setQuantity(existing?.quantity ?? minOrder)
   }, [existing?.quantity, minOrder])
 
+  // In cart with exactly this quantity: nothing to update
+  const inSync = !!existing && safeQty === existing.quantity
+
   const changeQty = delta =>
     setQuantity(prev => Math.max(minOrder, (prev || 0) + delta))
 
@@ -57,6 +73,8 @@ export default function ProductCard({ product, layout = 'tile' }) {
       return
     }
 
+    if (inSync) return
+    setSavedKind(existing ? 'upd' : 'add')
     if (existing) {
       updateItem(product._id, safeQty)
       addNotification('Кількість оновлено')
@@ -64,6 +82,7 @@ export default function ProductCard({ product, layout = 'tile' }) {
       addItem(product, safeQty)
       addNotification('Товар додано до кошика')
     }
+    setSaved(n => n + 1)
   }
 
   // ---------- ZOOM ----------
@@ -116,35 +135,19 @@ export default function ProductCard({ product, layout = 'tile' }) {
 
   // Prices: two equal columns on one line. Current price left (green, biggest),
   // lower price right (red, green once it applies). No panels, no bars.
-  const bigSize = isTile ? 'text-[34px]' : 'text-[28px]'
-  const lowSize = isTile ? 'text-[26px]' : 'text-[22px]'
-  const numRow = isTile ? 'h-[34px]' : 'h-[28px]'
+  const bigSize = isTile ? 'text-[42px]' : 'text-[32px]'
+  const lowSize = isTile ? 'text-[32px]' : 'text-[25px]'
+  const numRow = isTile ? 'h-[42px]' : 'h-[32px]'
+  const bulkProgress = hasBulkPrice ? Math.min(1, safeQty / product.wholesaleMinQty) : 0
+  const remainingToBulk = hasBulkPrice ? Math.max(product.wholesaleMinQty - safeQty, 0) : 0
 
   const priceBlock = outOfStock ? (
     <span className="inline-flex h-8 items-center px-3 rounded-full bg-fill text-subhead font-semibold text-label-secondary">
       Немає в наявності
     </span>
   ) : (
+    <div>
     <div className="flex items-stretch">
-      <div className="flex-1 min-w-0">
-        <div className={`flex items-end gap-1.5 ${numRow}`}>
-          <motion.span
-            key={displayPrice}
-            initial={{ opacity: 0.4, scale: 0.94 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={spring}
-            className={`font-bold tabular leading-none tracking-tight text-tint ${bigSize}`}
-            style={{ transformOrigin: 'left bottom' }}
-          >
-            {displayPrice}<span className="text-[0.6em] ml-0.5">₴</span>
-          </motion.span>
-          {isBulkActive && (
-            <span className="text-subhead text-label-tertiary line-through tabular leading-none mb-0.5">{product.price} ₴</span>
-          )}
-        </div>
-        <p className="mt-1.5 text-footnote text-label-secondary">за шт</p>
-      </div>
-
       {hasBulkPrice && (
         <button
           type="button"
@@ -152,7 +155,7 @@ export default function ProductCard({ product, layout = 'tile' }) {
           aria-label={isBulkActive
             ? `Нижча ціна ${product.wholesalePrice} ₴ діє`
             : `Встановити ${product.wholesaleMinQty} шт за ціною ${product.wholesalePrice} ₴`}
-          className="flex-1 min-w-0 pl-4 border-l border-black/[0.08] text-left active:opacity-60 transition-opacity"
+          className="flex-1 min-w-0 pr-4 text-left active:opacity-60 transition-opacity"
         >
           <span className={`flex items-end ${numRow}`}>
             <span className={`font-bold tabular leading-none tracking-tight transition-colors duration-300 ${isBulkActive ? 'text-tint' : 'text-sys-red'} ${lowSize}`}>
@@ -165,6 +168,45 @@ export default function ProductCard({ product, layout = 'tile' }) {
           </span>
         </button>
       )}
+      <div className={`flex-1 min-w-0 flex flex-col items-end text-right ${hasBulkPrice ? 'pl-4 border-l border-black/[0.08]' : ''}`}>
+        <div className={`flex items-end gap-1.5 ${numRow}`}>
+          {isBulkActive && (
+            <span className="text-subhead text-label-tertiary line-through tabular leading-none mb-0.5">{product.price} ₴</span>
+          )}
+          <motion.span
+            key={displayPrice}
+            initial={{ opacity: 0.4, scale: 0.94 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={spring}
+            className={`font-bold tabular leading-none tracking-tight text-tint ${bigSize}`}
+            style={{ transformOrigin: 'right bottom' }}
+          >
+            {displayPrice}<span className="text-[0.6em] ml-0.5">₴</span>
+          </motion.span>
+        </div>
+        <p className="mt-1.5 text-footnote text-label-secondary">за шт</p>
+      </div>
+
+    </div>
+
+    {/* Filling bar towards the lower price */}
+    {hasBulkPrice && (
+      <div className={isTile ? 'mt-3.5' : 'mt-2.5'}>
+        <div className={`rounded-full overflow-hidden transition-colors duration-300 ${isTile ? 'h-2' : 'h-1.5'} ${isBulkActive ? 'bg-[rgba(30,107,58,0.15)]' : 'bg-[rgba(255,59,48,0.14)]'}`}>
+          <motion.div
+            className={`h-full rounded-full transition-colors duration-300 ${isBulkActive ? 'bg-tint' : 'bg-sys-red'}`}
+            initial={false}
+            animate={{ width: `${Math.max(bulkProgress, 0.03) * 100}%` }}
+            transition={{ type: 'spring', stiffness: 200, damping: 28 }}
+          />
+        </div>
+        <p className={`mt-1.5 flex items-center gap-1 text-footnote font-semibold tabular transition-colors duration-300 ${isBulkActive ? 'text-tint' : 'text-sys-red'}`}>
+          {isBulkActive
+            ? <><FiCheck size={13} strokeWidth={3} /> Нижча ціна діє</>
+            : <>Ще {remainingToBulk} шт до ціни {product.wholesalePrice} ₴</>}
+        </p>
+      </div>
+    )}
     </div>
   )
 
@@ -174,6 +216,13 @@ export default function ProductCard({ product, layout = 'tile' }) {
       −{discountPct}%
     </span>
   )
+
+  const label = outOfStock ? 'Недоступно'
+    : !existing ? 'У кошик'
+    : !inSync ? 'Оновити'
+    : savedKind === 'upd' ? 'Оновлено'
+    : savedKind === 'add' ? 'Додано'
+    : 'В кошику'
 
   const controls = (
     <div className="flex items-center gap-2">
@@ -195,24 +244,45 @@ export default function ProductCard({ product, layout = 'tile' }) {
         type="button"
         onClick={handleAddToCart}
         disabled={outOfStock}
-        aria-label={outOfStock ? 'Немає в наявності' : existing ? 'Оновити кошик' : 'Додати до кошика'}
-        whileTap={outOfStock ? undefined : { scale: 0.95 }}
+        aria-label={outOfStock ? 'Немає в наявності' : !existing ? 'Додати до кошика' : inSync ? 'Кількість у кошику актуальна' : 'Оновити кількість у кошику'}
+        aria-disabled={inSync || undefined}
+        whileTap={outOfStock || inSync ? undefined : { scale: 0.93 }}
         transition={spring}
         className={`
-          flex-1 min-w-0 ${isTile ? 'h-11 text-body' : 'h-10 text-subhead'} rounded-full inline-flex items-center justify-center gap-2
+          ${showSaved ? 'btn-bounce' : ''} relative overflow-hidden flex-1 min-w-0 ${isTile ? 'h-11 text-body' : 'h-10 text-subhead'} rounded-full inline-flex items-center justify-center px-3
           font-semibold transition-colors duration-200
           ${outOfStock
             ? 'bg-fill text-label-tertiary cursor-not-allowed'
-            : existing
-              ? 'bg-tint-soft text-tint hover:bg-[rgba(30,107,58,0.16)]'
+            : inSync
+              ? 'bg-tint-soft text-tint cursor-default'
               : 'bg-tint text-white hover:bg-tint-pressed'}
         `}
       >
-        {outOfStock ? null : existing ? <FiRotateCw size={isTile ? 17 : 15} /> : <FiShoppingBag size={isTile ? 18 : 16} />}
-        <span className="min-w-0 flex flex-col items-start leading-tight">
-          <span className="truncate max-w-full">{outOfStock ? 'Недоступно' : existing ? 'Оновити' : 'У кошик'}</span>
+        {/* Ripple from the centre on every successful press (CSS keyframes) */}
+        {showSaved && (
+          <span
+            key={saved}
+            aria-hidden
+            className={`btn-ripple absolute left-1/2 top-1/2 w-full aspect-square rounded-full pointer-events-none bg-tint/25`}
+          />
+        )}
+        {/* Centred content: label on top, line total under it */}
+        <span className="relative min-w-0 flex flex-col items-center justify-center leading-none">
+          <span
+              key={label}
+              className={`flex items-center gap-1.5 max-w-full ${mounted.current ? 'label-pop' : ''}`}
+            >
+              {!outOfStock && (
+                inSync ? <FiCheck size={isTile ? 17 : 15} strokeWidth={3} className="flex-shrink-0" />
+                : existing ? <FiRotateCw size={isTile ? 15 : 13} strokeWidth={2.5} className="flex-shrink-0" />
+                : <FiShoppingBag size={isTile ? 16 : 14} strokeWidth={2.5} className="flex-shrink-0" />
+              )}
+              <span className="truncate">
+                {label}
+              </span>
+            </span>
           {!outOfStock && safeQty > 0 && (
-            <span className="text-caption font-medium tabular opacity-80 truncate max-w-full">{lineTotal} ₴</span>
+            <span className="mt-1 text-caption font-medium tabular opacity-75 truncate max-w-full">{lineTotal} ₴</span>
           )}
         </span>
       </motion.button>
