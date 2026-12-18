@@ -85,40 +85,53 @@ export default function NavBar() {
         className="sticky top-0 z-50 material-bar hairline-b print:hidden"
         style={{ paddingTop: 'env(safe-area-inset-top)' }}
       >
-        <div className="max-w-[1300px] mx-auto flex items-center h-[52px] lg:h-14 px-4 gap-3">
+        <div className="relative max-w-[1300px] mx-auto flex items-center h-[52px] lg:h-[60px] px-4 gap-3">
           <NavLink to="/" className="flex items-center gap-2.5 flex-shrink-0 rounded-lg press" aria-label="Бакалійний двір, на головну">
             <img
               src="/images/logo/mainLogo.png"
               alt=""
               className="h-8 w-8 lg:h-9 lg:w-9 rounded-[9px] shadow-[0_0_0_0.5px_rgba(0,0,0,0.12)]"
             />
-            <span className="hidden sm:block text-headline text-label">Бакалійний двір</span>
+            <span className="hidden sm:block lg:hidden xl:block text-headline text-label">Бакалійний двір</span>
           </NavLink>
 
           <div className="flex-1" />
 
-          {/* Desktop navigation */}
-          <nav className="hidden lg:flex items-center gap-1" aria-label="Основна навігація">
-            {links.map(({ to, label, Icon, badge, end }) => (
-              <NavLink key={to} to={to} end={end} className="relative rounded-full">
-                {({ isActive }) => (
-                  <span className={`relative z-10 flex items-center gap-2 h-9 px-3.5 rounded-full text-subhead font-medium transition-colors duration-200 ${isActive ? 'text-tint' : 'text-label-secondary hover:text-label'}`}>
-                    {isActive && (
-                      <motion.span
-                        layoutId="nav-pill"
-                        className="absolute inset-0 -z-10 rounded-full bg-tint-soft"
-                        transition={spring}
-                      />
+          {/* Desktop navigation: the same Liquid Glass capsule as the phone tab bar */}
+          <nav
+            className="hidden lg:block absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 liquid-glass rounded-full"
+            aria-label="Основна навігація"
+          >
+            <ul className="relative z-[1] flex items-center p-1">
+              {links.map(({ to, label, Icon, badge, end }) => (
+                <li key={to}>
+                  <NavLink
+                    to={to}
+                    end={end}
+                    aria-label={to === '/cart' && badge ? `${label}, товарів: ${badge}` : undefined}
+                    className="relative block rounded-full outline-offset-[-2px]"
+                  >
+                    {({ isActive }) => (
+                      <span className={`relative flex items-center gap-2 h-9 px-4 rounded-full text-subhead font-semibold transition-colors duration-200 ${isActive ? 'text-tint' : 'text-label hover:bg-[rgba(118,118,128,0.08)]'}`}>
+                        {isActive && (
+                          <motion.span
+                            layoutId="nav-bubble"
+                            aria-hidden="true"
+                            className="absolute inset-0 rounded-full bg-[rgba(118,118,128,0.14)]"
+                            transition={{ type: 'spring', stiffness: 520, damping: 38, mass: 0.8 }}
+                          />
+                        )}
+                        <span className="relative">
+                          <Icon size={17} strokeWidth={isActive ? 2.4 : 1.9} />
+                          {to === '/cart' && <CartBadge count={badge} bounce={bounce} className="-top-2 -right-2.5" />}
+                        </span>
+                        <span className={`relative ${to === '/cart' && badge ? 'ml-1.5' : ''}`}>{label}</span>
+                      </span>
                     )}
-                    <span className="relative">
-                      <Icon size={17} />
-                      {to === '/cart' && <CartBadge count={badge} bounce={bounce} className="-top-2 -right-2.5" />}
-                    </span>
-                    {label}
-                  </span>
-                )}
-              </NavLink>
-            ))}
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
           </nav>
 
           {/* User + logout */}
