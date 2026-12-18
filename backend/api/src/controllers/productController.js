@@ -130,11 +130,15 @@ function checkPrices(data) {
   if (!Number.isInteger(data.minOrder) || data.minOrder < 1 || data.minOrder > 10000) {
     return 'Мінімальна кількість має бути цілим числом від 1'
   }
-  const hasWp = data.wholesalePrice !== null
-  const hasWq = data.wholesaleMinQty !== null
-  if (hasWp !== hasWq) return 'Для нижчої ціни вкажіть і ціну, і кількість'
-  if (hasWp) {
-    if (!isMoney(data.wholesalePrice) || data.wholesalePrice <= 0) return 'Нижча ціна має бути більшою за 0'
+  // A lower price needs both parts. An incomplete one (only a quantity, only a
+  // price, or a price of 0) means "no lower price": 51 live products were saved
+  // that way, and editing them must keep working, so it is cleared, not refused.
+  if (data.wholesalePrice === null || data.wholesaleMinQty === null || data.wholesalePrice === 0) {
+    data.wholesalePrice = null
+    data.wholesaleMinQty = null
+  }
+  if (data.wholesalePrice !== null) {
+    if (!isMoney(data.wholesalePrice)) return 'Нижча ціна має бути числом більшим за 0'
     data.wholesalePrice = roundMoney(data.wholesalePrice)
     if (data.price > 0 && data.wholesalePrice >= data.price) return 'Нижча ціна має бути меншою за звичайну'
     if (!Number.isInteger(data.wholesaleMinQty) || data.wholesaleMinQty < data.minOrder || data.wholesaleMinQty > 10000) {
