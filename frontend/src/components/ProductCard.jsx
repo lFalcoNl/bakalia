@@ -7,6 +7,7 @@ import { useNotification } from '../context/NotificationContext'
 import CollapsibleText from './CollapsibleText'
 import { FiShoppingBag, FiRotateCw, FiCheck, FiX } from 'react-icons/fi'
 import { Stepper, spring } from './ui'
+import { hasBulkPrice as hasBulk, bulkApplies, unitPrice, lineTotal } from '../utils/pricing'
 
 export default function ProductCard({ product, layout = 'tile' }) {
   const minOrder = product.minOrder || 1
@@ -35,18 +36,11 @@ export default function ProductCard({ product, layout = 'tile' }) {
   }, [saved])
 
   // ---------- BULK LOGIC (UNCHANGED) ----------
-  const hasBulkPrice =
-    typeof product.wholesalePrice === 'number' &&
-    typeof product.wholesaleMinQty === 'number'
-
+  // Same pricing rule as the cart and the server (utils/pricing.js)
+  const hasBulkPrice = hasBulk(product)
   const safeQty = quantity === '' ? 0 : quantity
-
-  const isBulkActive =
-    hasBulkPrice && safeQty >= product.wholesaleMinQty
-
-  const displayPrice = isBulkActive
-    ? product.wholesalePrice
-    : product.price
+  const isBulkActive = bulkApplies(product, safeQty)
+  const displayPrice = unitPrice(product, safeQty)
 
   // ---------- SYNC ----------
   useEffect(() => {
@@ -128,25 +122,28 @@ export default function ProductCard({ product, layout = 'tile' }) {
   const discountPct = hasBulkPrice && product.price > 0
     ? Math.round((1 - product.wholesalePrice / product.price) * 100)
     : 0
-  const lineTotal = Math.round(Number(displayPrice) * safeQty * 100) / 100
+  const lineSum = lineTotal(displayPrice, safeQty)
 
   // One tap on the lower price sets the quantity that unlocks it
   const pickTier = qty => setQuantity(Math.max(minOrder, qty))
 
   // Prices: two equal columns on one line. Current price left (green, biggest),
   // lower price right (red, green once it applies). No panels, no bars.
-  const bigSize = isTile ? 'text-[42px]' : 'text-[32px]'
-  const lowSize = isTile ? 'text-[32px]' : 'text-[25px]'
-  const numRow = isTile ? 'h-[42px]' : 'h-[32px]'
+  const bigSize = isTile ? 'text-[38px]' : 'text-[30px]'
+  const lowSize = bigSize
+  const numRow = isTile ? 'h-[38px]' : 'h-[30px]'
   const bulkProgress = hasBulkPrice ? Math.min(1, safeQty / product.wholesaleMinQty) : 0
   const remainingToBulk = hasBulkPrice ? Math.max(product.wholesaleMinQty - safeQty, 0) : 0
 
-  const priceBlock = outOfStock ? (
-    <span className="inline-flex h-8 items-center px-3 rounded-full bg-fill text-subhead font-semibold text-label-secondary">
-      Немає в наявності
-    </span>
-  ) : (
+  const priceBlock = (
     <div>
+    {outOfStock ? (
+      <div className="flex items-center justify-center" style={{ height: `calc(${numRow.slice(3, -1)} + 24px)` }}>
+        <span className="inline-flex h-8 items-center px-3 rounded-full bg-fill text-subhead font-semibold text-label-secondary">
+          Немає в наявності
+        </span>
+      </div>
+    ) : (
     <div className="flex items-stretch">
       {hasBulkPrice && (
         <button
@@ -155,20 +152,20 @@ export default function ProductCard({ product, layout = 'tile' }) {
           aria-label={isBulkActive
             ? `Нижча ціна ${product.wholesalePrice} ₴ діє`
             : `Встановити ${product.wholesaleMinQty} шт за ціною ${product.wholesalePrice} ₴`}
-          className="flex-1 min-w-0 pr-4 text-left active:opacity-60 transition-opacity"
+          className="flex-1 min-w-0 pr-4 flex flex-col items-start text-left active:opacity-60 transition-opacity"
         >
           <span className={`flex items-end ${numRow}`}>
             <span className={`font-bold tabular leading-none tracking-tight transition-colors duration-300 ${isBulkActive ? 'text-tint' : 'text-sys-red'} ${lowSize}`}>
               {product.wholesalePrice}<span className="text-[0.6em] ml-0.5">₴</span>
             </span>
           </span>
-          <span className={`mt-1.5 flex items-center gap-1 text-footnote font-semibold tabular transition-colors duration-300 ${isBulkActive ? 'text-tint' : 'text-sys-red'}`}>
+          <span className={`mt-1.5 h-[18px] flex items-center gap-1 text-footnote font-semibold tabular transition-colors duration-300 ${isBulkActive ? 'text-tint' : 'text-sys-red'}`}>
             {isBulkActive && <FiCheck size={13} strokeWidth={3} />}
             від {product.wholesaleMinQty} шт
           </span>
         </button>
       )}
-      <div className={`flex-1 min-w-0 flex flex-col items-end text-right ${hasBulkPrice ? 'pl-4 border-l border-black/[0.08]' : ''}`}>
+      <div className={`flex-1 min-w-0 flex flex-col ${hasBulkPrice ? 'pl-4 border-l border-black/[0.08]' : ''} items-end text-right}`}>
         <div className={`flex items-end gap-1.5 ${numRow}`}>
           {isBulkActive && (
             <span className="text-subhead text-label-tertiary line-through tabular leading-none mb-0.5">{product.price} ₴</span>
@@ -184,14 +181,15 @@ export default function ProductCard({ product, layout = 'tile' }) {
             {displayPrice}<span className="text-[0.6em] ml-0.5">₴</span>
           </motion.span>
         </div>
-        <p className="mt-1.5 text-footnote text-label-secondary">за шт</p>
+        <p className="mt-1.5 h-[18px] flex items-center text-footnote text-label-secondary">за шт</p>
       </div>
 
     </div>
+    )}
 
     {/* Filling bar towards the lower price */}
-    {hasBulkPrice && (
-      <div className={isTile ? 'mt-3.5' : 'mt-2.5'}>
+    {(hasBulkPrice || isTile) && (
+      <div className={`${isTile ? 'mt-3.5' : 'mt-2.5'} ${hasBulkPrice && !outOfStock ? '' : 'invisible'}`} aria-hidden={!hasBulkPrice || outOfStock || undefined}>
         <div className={`rounded-full overflow-hidden transition-colors duration-300 ${isTile ? 'h-2' : 'h-1.5'} ${isBulkActive ? 'bg-[rgba(30,107,58,0.15)]' : 'bg-[rgba(255,59,48,0.14)]'}`}>
           <motion.div
             className={`h-full rounded-full transition-colors duration-300 ${isBulkActive ? 'bg-tint' : 'bg-sys-red'}`}
@@ -282,7 +280,7 @@ export default function ProductCard({ product, layout = 'tile' }) {
               </span>
             </span>
           {!outOfStock && safeQty > 0 && (
-            <span className="mt-1 text-caption font-medium tabular opacity-75 truncate max-w-full">{lineTotal} ₴</span>
+            <span className="mt-1 text-caption font-medium tabular opacity-75 truncate max-w-full">{lineSum} ₴</span>
           )}
         </span>
       </motion.button>

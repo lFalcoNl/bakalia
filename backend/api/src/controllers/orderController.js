@@ -6,14 +6,7 @@ const User = require('../models/User')
 const MIN_ORDER_TOTAL = 2000   // ₴, same rule as the cart page
 const MAX_LINES = 200
 const MAX_QTY = 10000
-const round1 = n => Math.round(n * 10) / 10
-
-// Wholesale price applies only when the product really has one (> 0).
-function unitPrice(prod, qty) {
-  const wp = Number(prod.wholesalePrice)
-  const wq = Number(prod.wholesaleMinQty)
-  return wp > 0 && wq > 0 && qty >= wq ? wp : Number(prod.price)
-}
+const { unitPrice, sumLines } = require('../utils/pricing')
 
 // Снапшот товарів
 async function snapshotProducts(items) {
@@ -153,17 +146,16 @@ async function buildNewOrderLines(items) {
     lines.push({ productId: prod._id, name: prod.name, price: unitPrice(prod, qty), quantity: qty })
   }
 
-  const total = round1(lines.reduce((s, l) => s + l.price * l.quantity, 0))
-  if (total < MIN_ORDER_TOTAL) {
+  if (sumLines(lines) < MIN_ORDER_TOTAL) {
     return { error: `Мінімальна сума замовлення: ${MIN_ORDER_TOTAL} ₴` }
   }
-  return { lines }
+  return { lines, byId }
 }
 
 // POST /orders — створити або оновити активне замовлення
 exports.create = async (req, res) => {
   try {
-    const { lines: frozenProducts, error } = await buildNewOrderLines(req.body && req.body.products)
+    const { lines: frozenProducts, byId, error } = await buildNewOrderLines(req.body && req.body.products)
     if (error) return res.status(400).json({ msg: error })
 
     const user = await User.findById(req.user._id, 'surname phone street')
@@ -190,8 +182,11 @@ exports.create = async (req, res) => {
         const existing = order.products.find(p =>
           p.productId.equals(item.productId)
         )
-        if (existing) existing.quantity += item.quantity
-        else order.products.push(item)
+        if (existing) {
+          // Re-price for the combined quantity, it may now reach the lower price
+          existing.quantity += item.quantity
+          existing.price = unitPrice(byId.get(String(item.productId)), existing.quantity)
+        } else order.products.push(item)
       })
       Object.assign(order, userSnap)
     }

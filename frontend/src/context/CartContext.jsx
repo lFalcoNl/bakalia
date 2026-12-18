@@ -6,6 +6,8 @@ import React, {
   useState
 } from 'react'
 
+import { unitPrice, sumLines } from '../utils/pricing'
+
 const CartContext = createContext()
 
 export const CartProvider = ({ children }) => {
@@ -29,32 +31,7 @@ export const CartProvider = ({ children }) => {
   }, [cart])
 
   /* -------------------- helpers -------------------- */
-  const getUnitPrice = (product, quantity) => {
-    if (!product) return 0
-
-    const qty = Number(quantity) || 0
-
-    const basePrice =
-      typeof product.price === 'number'
-        ? product.price
-        : Number(product.price) || 0
-
-    const wholesalePrice =
-      typeof product.wholesalePrice === 'number'
-        ? product.wholesalePrice
-        : Number(product.wholesalePrice) || 0
-
-    const wholesaleMinQty =
-      typeof product.wholesaleMinQty === 'number'
-        ? product.wholesaleMinQty
-        : Number(product.wholesaleMinQty) || 0
-
-    if (wholesalePrice > 0 && wholesaleMinQty > 0 && qty >= wholesaleMinQty) {
-      return wholesalePrice
-    }
-
-    return basePrice
-  }
+  const getUnitPrice = (product, quantity) => (product ? unitPrice(product, Number(quantity) || 0) : 0)
 
   /* -------------------- actions -------------------- */
   const addItem = (product, quantity = 1) => {
@@ -102,21 +79,12 @@ export const CartProvider = ({ children }) => {
   const clearCart = () => setCart([])
 
   /* -------------------- total price -------------------- */
-  const totalPrice = useMemo(() => {
-    return (
-      Math.round(
-        cart.reduce((sum, item) => {
-          const product = item.product ?? item.productId
-          if (!product) return sum
-
-          const qty = Number(item.quantity) || 0
-          const unit = getUnitPrice(product, qty)
-
-          return sum + unit * qty
-        }, 0) * 10
-      ) / 10
-    )
-  }, [cart])
+  const totalPrice = useMemo(() => sumLines(
+    cart
+      .map(item => ({ product: item.product ?? item.productId, quantity: Number(item.quantity) || 0 }))
+      .filter(l => l.product)
+      .map(l => ({ price: getUnitPrice(l.product, l.quantity), quantity: l.quantity }))
+  ), [cart])
 
   /* -------------------- provider -------------------- */
   return (

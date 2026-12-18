@@ -1,3 +1,4 @@
+const { roundMoney } = require('../utils/pricing')
 const mongoose = require('mongoose')
 const Product = require('../models/Product')
 const Order = require('../models/Order')
@@ -120,6 +121,29 @@ function parseMultipart(req, publicId) {
   })
 }
 
+// Price rules: bad numbers here would give wrong totals everywhere.
+// Price 0 means "out of stock". Normalises money to kopecks.
+function checkPrices(data) {
+  const isMoney = n => Number.isFinite(n) && n >= 0 && n <= 1e7
+  if (!isMoney(data.price)) return 'Ціна має бути числом від 0'
+  data.price = roundMoney(data.price)
+  if (!Number.isInteger(data.minOrder) || data.minOrder < 1 || data.minOrder > 10000) {
+    return 'Мінімальна кількість має бути цілим числом від 1'
+  }
+  const hasWp = data.wholesalePrice !== null
+  const hasWq = data.wholesaleMinQty !== null
+  if (hasWp !== hasWq) return 'Для нижчої ціни вкажіть і ціну, і кількість'
+  if (hasWp) {
+    if (!isMoney(data.wholesalePrice) || data.wholesalePrice <= 0) return 'Нижча ціна має бути більшою за 0'
+    data.wholesalePrice = roundMoney(data.wholesalePrice)
+    if (data.price > 0 && data.wholesalePrice >= data.price) return 'Нижча ціна має бути меншою за звичайну'
+    if (!Number.isInteger(data.wholesaleMinQty) || data.wholesaleMinQty < data.minOrder || data.wholesaleMinQty > 10000) {
+      return 'Кількість для нижчої ціни має бути цілим числом, не меншим за мінімальну'
+    }
+  }
+  return null
+}
+
 // shared create & update handler
 async function handleUpsert(req, res, isUpdate = false) {
   const action = isUpdate ? 'update' : 'create'
@@ -142,6 +166,9 @@ async function handleUpsert(req, res, isUpdate = false) {
         ? Number(fields.wholesaleMinQty)
         : null,
     }
+
+    const invalid = checkPrices(data)
+    if (invalid) return res.status(400).json({ msg: invalid })
 
     if (fields.image) data.image = fields.image
 

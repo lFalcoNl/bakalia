@@ -18,6 +18,7 @@ import {
   FiTrash2,
 } from 'react-icons/fi'
 import { useConfirm } from '../hooks/useConfirm'
+import { lineTotal, sumLines, roundMoney } from '../utils/pricing'
 import { PageHeader, Spinner, SearchField, IconButton, Pill, EmptyState, SegmentedControl, orderStatusTone, plural, spring, listVariants, itemVariants } from '../components/ui'
 
 export default function AdminOrdersPage() {
@@ -47,10 +48,9 @@ export default function AdminOrdersPage() {
     }
   }
 
-  const round1 = n => Math.round(n * 10) / 10
-  const computeSubtotal = item => round1((item.price ?? 0) * item.quantity)
+  const computeSubtotal = item => lineTotal(item.price ?? 0, item.quantity)
   const computeTotal = order =>
-    round1(order.products.reduce((sum, p) => sum + computeSubtotal(p), 0))
+    sumLines(order.products.map(p => ({ price: p.price ?? 0, quantity: p.quantity })))
 
   const statuses = [
     { value: 'new', label: 'Нове' },
@@ -338,7 +338,7 @@ export default function AdminOrdersPage() {
                             <div className="text-right whitespace-nowrap">
                               <div className="text-subhead font-medium tabular">{computeSubtotal(p)} ₴</div>
                               <div className="text-caption text-label-secondary tabular">
-                                {round1(computeSubtotal(p) / (p.price || 1))} × {p.price} ₴
+                                {p.quantity} × {roundMoney(p.price ?? 0)} ₴
                               </div>
                             </div>
                             <IconButton size="sm" label="Видалити товар із замовлення" tone="red" onClick={() => removeItem(o._id, p.productId)}>

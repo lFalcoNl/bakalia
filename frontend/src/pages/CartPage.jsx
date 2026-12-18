@@ -9,6 +9,9 @@ import { useNavigate } from 'react-router-dom'
 import dayjs from 'dayjs'
 import { FiTrash2, FiShoppingBag } from 'react-icons/fi'
 import { useConfirm } from '../hooks/useConfirm.jsx'
+import { unitPrice, bulkApplies, hasBulkPrice, lineTotal, sumLines, roundMoney } from '../utils/pricing'
+
+const MIN_TOTAL = 2000 // ₴, same rule as the server
 import { PageHeader, Spinner, EmptyState, Button, IconButton, Stepper, Pill, Section, orderStatusTone, plural, spring, easeOut, listVariants, itemVariants } from '../components/ui'
 
 export default function CartPage() {
@@ -36,33 +39,14 @@ export default function CartPage() {
     setQtyInputs(init)
   }, [cart])
 
-  const round1 = n => Math.round(n * 10) / 10
-
-const getUnitPrice = (product, quantity) => {
-  if (
-    product?.wholesalePrice &&
-    product?.wholesaleMinQty &&
-    quantity >= product.wholesaleMinQty
-  ) {
-    return product.wholesalePrice
-  }
-  return product.price
-}
-  const isWholesaleActive = (product, quantity) =>
-    product?.wholesalePrice &&
-    product?.wholesaleMinQty &&
-    quantity >= product.wholesaleMinQty
-
+  const getUnitPrice = (product, quantity) => unitPrice(product, quantity)
+  const isWholesaleActive = (product, quantity) => bulkApplies(product, quantity)
 
   const computeOrderTotal = order =>
-    round1(
-      order.products.reduce((sum, p) => {
-        const unit =
-          p.price ??
-          getUnitPrice(p.productId ?? p, p.quantity)
-        return sum + unit * p.quantity
-      }, 0)
-    )
+    sumLines(order.products.map(p => ({
+      price: p.price ?? getUnitPrice(p.productId ?? p, p.quantity),
+      quantity: p.quantity
+    })))
 
   const fetchOrders = useCallback(async () => {
     setOrdersLoading(true)
@@ -95,7 +79,7 @@ const getUnitPrice = (product, quantity) => {
       addNotification('Ваша корзина порожня')
       return
     }
-    if (round1(totalPrice) < 2000) {
+    if (totalPrice < MIN_TOTAL) {
       addNotification('Мінімальна сума замовлення: 2000 ₴')
       return
     }
@@ -112,8 +96,7 @@ const getUnitPrice = (product, quantity) => {
       await api.post('/orders', {
         products: cart.map(({ product, quantity }) => ({
           productId: product._id,
-          quantity,
-          price: round1(getUnitPrice(product, quantity))
+          quantity
         }))
       })
 
@@ -153,9 +136,8 @@ const getUnitPrice = (product, quantity) => {
 
 
 
-  const MIN_TOTAL = 2000
   const progress = Math.min(1, totalPrice / MIN_TOTAL)
-  const belowMin = round1(totalPrice) < MIN_TOTAL
+  const belowMin = totalPrice < MIN_TOTAL
 
   // Price cell: same wholesale rules as before, Apple-style presentation
   const renderPrice = (product, quantity, unit) => (
@@ -168,9 +150,9 @@ const getUnitPrice = (product, quantity) => {
         </>
       ) : (
         <>
-          <span className="text-subhead text-label tabular">{product.price} ₴</span>
+          <span className="text-subhead text-label tabular">{unit} ₴</span>
           <div className="text-caption text-gold">
-            {product.wholesalePrice && product.wholesaleMinQty
+            {hasBulkPrice(product)
               ? `Нижча ціна від ${product.wholesaleMinQty} шт`
               : '\u00A0'}
           </div>
@@ -209,8 +191,8 @@ const getUnitPrice = (product, quantity) => {
                 const product = item.product ?? item.productId
                 const id = product._id
                 const quantity = item.quantity
-                const unit = round1(getUnitPrice(product, quantity))
-                const line = round1(unit * quantity)
+                const unit = getUnitPrice(product, quantity)
+                const line = lineTotal(unit, quantity)
 
                 return (
                   <motion.li
@@ -283,19 +265,19 @@ const getUnitPrice = (product, quantity) => {
               <div className="flex items-baseline justify-between">
                 <span className="text-subhead text-label-secondary">Всього</span>
                 <motion.span
-                  key={round1(totalPrice)}
+                  key={totalPrice}
                   initial={{ opacity: 0.4, y: -4 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={spring}
                   className="text-title2 tabular text-label"
                 >
-                  {round1(totalPrice)} ₴
+                  {totalPrice} ₴
                 </motion.span>
               </div>
 
               {/* Progress to the 2000 ₴ minimum */}
               <div className="mt-3">
-                <div className="h-1.5 rounded-full bg-fill overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={MIN_TOTAL} aria-valuenow={round1(totalPrice)}>
+                <div className="h-1.5 rounded-full bg-fill overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={MIN_TOTAL} aria-valuenow={totalPrice}>
                   <motion.div
                     className={`h-full rounded-full ${belowMin ? 'bg-secondary' : 'bg-tint'}`}
                     initial={false}
@@ -305,7 +287,7 @@ const getUnitPrice = (product, quantity) => {
                 </div>
                 <p className={`mt-2 text-footnote ${belowMin ? 'text-label-secondary' : 'text-tint'}`}>
                   {belowMin
-                    ? <>Мінімальне замовлення 2000 ₴. Додайте ще <span className="font-semibold tabular text-label">{round1(2000 - totalPrice)} ₴</span>.</>
+                    ? <>Мінімальне замовлення {MIN_TOTAL} ₴. Додайте ще <span className="font-semibold tabular text-label">{roundMoney(MIN_TOTAL - totalPrice)} ₴</span>.</>
                     : 'Мінімальну суму досягнуто'}
                 </p>
               </div>
@@ -361,8 +343,8 @@ const getUnitPrice = (product, quantity) => {
                   <ul className="mx-4 hairline-t">
                     {order.products.map((p, i) => {
                       const prod = p.productId ?? p
-                      const unit = round1(p.price ?? prod.price ?? 0)
-                      const line = round1(unit * p.quantity)
+                      const unit = roundMoney(p.price ?? prod.price ?? 0)
+                      const line = lineTotal(unit, p.quantity)
                       return (
                         <li key={i} className="flex justify-between items-start gap-3 py-2.5 [&+&]:hairline-t">
                           <span className="flex-1 min-w-0 break-words text-subhead text-label">
