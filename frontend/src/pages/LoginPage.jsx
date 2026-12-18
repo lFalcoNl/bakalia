@@ -5,7 +5,8 @@ import { AuthContext } from '../context/AuthContext';
 import { useNotification } from '../context/NotificationContext';
 import api from '../api/api';
 import { motion, AnimatePresence } from 'framer-motion';
-import AuthShell, { FieldGroup, groupInput, ApprovalNote } from '../components/ui/AuthShell';
+import AuthShell, { FieldGroup, FieldRow, ApprovalNote } from '../components/ui/AuthShell';
+import { PhoneDigits } from '../components/ui/PhoneField';
 import { Button } from '../components/ui';
 import { PasswordField, PasswordStrength, MatchHint } from '../components/ui/PasswordField';
 import { passwordIsValid } from '../utils/passwordPolicy';
@@ -17,19 +18,14 @@ export default function LoginPage() {
   const location = useLocation();
   const from = location.state?.from?.pathname || '/';
 
-  const [phone, setPhone] = useState('+380');
+  const [phoneDigits, setPhoneDigits] = useState('');
+  const phone = '+380' + phoneDigits;
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [isReset, setIsReset] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  const formatPhone = v => {
-    const d = v.replace(/\D/g, '');
-    const rest = d.length > 3 ? d.slice(3, 12) : '';
-    return '+380' + rest;
-  };
-  const handlePhoneChange = e => setPhone(formatPhone(e.target.value));
 
   const handleLogin = async e => {
     e.preventDefault();
@@ -73,19 +69,9 @@ export default function LoginPage() {
     >
       <form onSubmit={isReset ? handleReset : handleLogin} className="space-y-5">
         <FieldGroup>
-          <label className="block">
-            <span className="sr-only">Телефон</span>
-            <input
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              value={phone}
-              onChange={handlePhoneChange}
-              placeholder="Телефон"
-              className={`${groupInput} tabular`}
-              required
-            />
-          </label>
+          <FieldRow label="+380" labelWidth="w-[72px]" labelClassName="text-label tabular">
+            <PhoneDigits digits={phoneDigits} onChange={setPhoneDigits} />
+          </FieldRow>
 
           <AnimatePresence initial={false} mode="popLayout">
             {isReset ? (

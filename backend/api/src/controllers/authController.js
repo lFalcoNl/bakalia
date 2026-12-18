@@ -3,6 +3,15 @@ const User = require('../models/User')
 const bcrypt = require('bcryptjs')
 const jwt = require('jsonwebtoken')
 const { checkPassword } = require('../utils/passwordPolicy')
+const { normalizePhone } = require('../utils/phone')
+
+// Find an account by phone: the cleaned-up +380XXXXXXXXX first, then the text
+// exactly as typed, so accounts saved before phone checks existed still work.
+async function findByPhone(raw) {
+  const canonical = normalizePhone(raw)
+  const user = canonical ? await User.findOne({ phone: canonical }) : null
+  return user || (raw !== canonical ? User.findOne({ phone: raw }) : null)
+}
 
 // Only accept plain strings from the request body. Objects such as
 // {"$regex": "..."} would otherwise be passed to MongoDB as query operators.
@@ -17,10 +26,14 @@ const DUMMY_HASH = bcrypt.hashSync('timing-equalizer-not-a-real-password', 10)
 exports.register = async (req, res) => {
   const surname = str(req.body.surname)
   const street = str(req.body.street)
-  const phone = str(req.body.phone)
+  const rawPhone = str(req.body.phone)
   const password = typeof req.body.password === 'string' ? req.body.password : null
-  if (!surname || !street || !phone || !password) {
+  if (!surname || !street || !rawPhone || !password) {
     return res.status(400).json({ message: 'Всі поля обов’язкові' })
+  }
+  const phone = normalizePhone(rawPhone)
+  if (!phone) {
+    return res.status(400).json({ message: 'Невірний номер телефону. Формат: +380 XX XXX XX XX' })
   }
   if ([surname, street, phone].some(v => v.length > MAX_FIELD)) {
     return res.status(400).json({ message: 'Занадто довге значення' })
@@ -55,7 +68,7 @@ exports.login = async (req, res) => {
     return res.status(400).json({ message: 'Телефон і пароль обов’язкові' })
   }
   try {
-    const user = await User.findOne({ phone })
+    const user = await findByPhone(phone)
     // Always run one bcrypt comparison, and give the same answer for
     // "unknown phone" and "wrong password".
     const valid = await bcrypt.compare(password, user ? user.password : DUMMY_HASH)
@@ -104,7 +117,7 @@ exports.forgotPassword = async (req, res) => {
     return res.status(400).json({ message: passwordProblem })
   }
   try {
-    const user = await User.findOne({ phone })
+    const user = await findByPhone(phone)
     if (user) {
       const hash = await bcrypt.hash(newPassword, 10)
       user.resetRequested = true

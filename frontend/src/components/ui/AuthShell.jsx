@@ -91,3 +91,36 @@ export function FieldGroup({ children, className = '' }) {
 
 export const groupInput =
   'w-full h-[50px] px-4 bg-transparent text-body text-label placeholder:text-label-tertiary outline-none focus:bg-[rgba(30,107,58,0.05)] transition-colors'
+
+// One row of a FieldGroup with a fixed label column, so every divider and
+// every value in the group starts at the same x (iOS Settings style).
+export function FieldRow({ label, children, labelClassName = '', labelWidth = 'w-[104px]' }) {
+  return (
+    <div className="flex items-center h-[50px]">
+      <div className={`${labelWidth} flex-shrink-0 h-full flex items-center pl-4 pr-2 text-body ${labelClassName}`}>
+        {label}
+      </div>
+      <span className="w-px h-6 bg-separator flex-shrink-0" aria-hidden="true" />
+      <div className="relative flex-1 min-w-0 h-full flex items-center">{children}</div>
+    </div>
+  )
+}
+
+// A native select that fills the label column, with a chevron so it reads as tappable
+export function PrefixSelect({ value, onChange, options, ariaLabel }) {
+  return (
+    <span className="relative flex items-center w-full h-full">
+      <select
+        value={value}
+        onChange={e => onChange(e.target.value)}
+        aria-label={ariaLabel}
+        className="w-full h-full pr-5 bg-transparent text-body text-tint font-medium outline-none cursor-pointer appearance-none"
+      >
+        {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+      <svg aria-hidden="true" viewBox="0 0 12 12" className="absolute right-1 w-3 h-3 text-tint pointer-events-none">
+        <path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    </span>
+  )
+}
