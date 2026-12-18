@@ -3,11 +3,30 @@ const User = require('../models/User')
 const bcrypt = require('bcryptjs')
 const jwt = require('jsonwebtoken')
 
+// Only accept plain strings from the request body. Objects such as
+// {"$regex": "..."} would otherwise be passed to MongoDB as query operators.
+const str = v => (typeof v === 'string' ? v.trim() : null)
+const MIN_PASSWORD = 8
+const MAX_FIELD = 200
+
+// Compared against when the phone is not found, so that "no such user" takes
+// as long as "wrong password" and response time does not reveal registered phones.
+const DUMMY_HASH = bcrypt.hashSync('timing-equalizer-not-a-real-password', 10)
+
 // Реєстрація
 exports.register = async (req, res) => {
-  const { surname, street, phone, password } = req.body
+  const surname = str(req.body.surname)
+  const street = str(req.body.street)
+  const phone = str(req.body.phone)
+  const password = typeof req.body.password === 'string' ? req.body.password : null
   if (!surname || !street || !phone || !password) {
     return res.status(400).json({ message: 'Всі поля обов’язкові' })
+  }
+  if ([surname, street, phone].some(v => v.length > MAX_FIELD)) {
+    return res.status(400).json({ message: 'Занадто довге значення' })
+  }
+  if (password.length < MIN_PASSWORD) {
+    return res.status(400).json({ message: `Пароль має містити щонайменше ${MIN_PASSWORD} символів` })
   }
   try {
     if (await User.findOne({ phone })) {
@@ -29,23 +48,24 @@ exports.register = async (req, res) => {
 
 // Вхід
 exports.login = async (req, res) => {
-  const { phone, password } = req.body
+  const phone = str(req.body.phone)
+  const password = typeof req.body.password === 'string' ? req.body.password : null
   if (!phone || !password) {
     return res.status(400).json({ message: 'Телефон і пароль обов’язкові' })
   }
   try {
     const user = await User.findOne({ phone })
-    if (!user) {
+    // Always run one bcrypt comparison, and give the same answer for
+    // "unknown phone" and "wrong password".
+    const valid = await bcrypt.compare(password, user ? user.password : DUMMY_HASH)
+    if (!user || !valid) {
       return res.status(400).json({ message: 'Невірні дані' })
     }
+    // Only someone who knows the password learns that the account is pending.
     if (!user.isApproved) {
       return res
         .status(403)
         .json({ message: 'Ваш акаунт ще не підтверджено адміністратором' })
-    }
-    const valid = await bcrypt.compare(password, user.password)
-    if (!valid) {
-      return res.status(400).json({ message: 'Невірні дані' })
     }
     const payload = {
       id: user._id,
@@ -69,12 +89,17 @@ exports.me = async (req, res) => {
 
 // Запит на скидання пароля — користувач вводить телефон та двічі новий пароль
 exports.forgotPassword = async (req, res) => {
-  const { phone, newPassword, confirm } = req.body
+  const phone = str(req.body.phone)
+  const newPassword = typeof req.body.newPassword === 'string' ? req.body.newPassword : null
+  const confirm = typeof req.body.confirm === 'string' ? req.body.confirm : null
   if (!phone || !newPassword || !confirm) {
     return res.status(400).json({ message: 'Телефон і обидва паролі обов’язкові' })
   }
   if (newPassword !== confirm) {
     return res.status(400).json({ message: 'Паролі не співпадають' })
+  }
+  if (newPassword.length < MIN_PASSWORD) {
+    return res.status(400).json({ message: `Пароль має містити щонайменше ${MIN_PASSWORD} символів` })
   }
   try {
     const user = await User.findOne({ phone })

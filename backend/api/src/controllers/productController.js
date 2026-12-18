@@ -1,9 +1,9 @@
+const mongoose = require('mongoose')
 const Product = require('../models/Product')
 const Order = require('../models/Order')
 const cloudinary = require('../config/cloudinary')
 const slugMap = require('../constants/slugToCategoryName')
 const Busboy = require('busboy')
-const { toUrlSafeSlug } = require('../utils/slug')
 
 // GET /api/products[?category=slug]
 exports.getAll = async (req, res) => {
@@ -59,45 +59,80 @@ exports.getByCategory = async (req, res) => {
   }
 }
 
-// shared create & update handler
-async function handleUpsert(req, res, isUpdate = false) {
-  const contentType = req.headers['content-type'] || ''
-  const isMultipart = contentType.includes('multipart/form-data')
-  let fields = {}
-  let uploadPromise = null
+const MAX_IMAGE_BYTES = 10 * 1024 * 1024 // Cloudinary free plan limit
+const IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'image/gif'])
 
-  if (!isMultipart) {
-    fields = req.body
-  } else {
-    const bb = Busboy({ headers: req.headers })
-    bb.on('field', (name, val) => {
-      fields[name] = val
-    })
-    bb.on('file', (name, fileStream) => {
-      if (name === 'image') {
-        const publicId = isUpdate ? req.params.id : Date.now().toString()
-        uploadPromise = new Promise((resolve, reject) => {
-          const uploadStream = cloudinary.uploader.upload_stream(
-            { folder: 'products', public_id: publicId, resource_type: 'image' },
-            (error, result) => (error ? reject(error) : resolve(result.secure_url))
-          )
-          fileStream.pipe(uploadStream)
-        })
-      } else {
+class HttpError extends Error {
+  constructor(status, msg) { super(msg); this.status = status }
+}
+
+// Parse a multipart product form. Uploads the image (if any) to Cloudinary.
+// Every failure rejects the promise instead of crashing the server.
+function parseMultipart(req, publicId) {
+  return new Promise((resolve, reject) => {
+    const fields = {}
+    let uploadPromise = null
+    let bb
+    try {
+      bb = Busboy({ headers: req.headers, limits: { fileSize: MAX_IMAGE_BYTES, files: 1, fields: 30, fieldSize: 100 * 1024 } })
+    } catch (err) {
+      return reject(new HttpError(400, 'Невірний формат форми'))
+    }
+
+    bb.on('field', (name, val) => { fields[name] = val })
+    bb.on('file', (name, fileStream, info) => {
+      if (name !== 'image' || uploadPromise) return fileStream.resume()
+      if (!IMAGE_TYPES.has(info.mimeType)) {
         fileStream.resume()
+        uploadPromise = Promise.reject(new HttpError(400, 'Дозволені лише зображення (JPG, PNG, WEBP, HEIC, GIF)'))
+        uploadPromise.catch(() => {}) // handled after 'close'
+        return
+      }
+      uploadPromise = new Promise((res, rej) => {
+        const uploadStream = cloudinary.uploader.upload_stream(
+          { folder: 'products', public_id: publicId, resource_type: 'image' },
+          (error, result) => (error ? rej(error) : res(result.secure_url))
+        )
+        fileStream.on('limit', () => {
+          rej(new HttpError(413, 'Зображення завелике (максимум 10 МБ)'))
+          // Stop sending to Cloudinary, but keep draining the request so the form can finish.
+          fileStream.unpipe(uploadStream)
+          uploadStream.destroy()
+          fileStream.resume()
+        })
+        fileStream.on('error', rej)
+        uploadStream.on('error', rej)
+        fileStream.pipe(uploadStream)
+      })
+      uploadPromise.catch(() => {}) // handled after 'close'
+    })
+    bb.on('error', () => reject(new HttpError(400, 'Невірний формат форми')))
+    bb.on('close', async () => {
+      try {
+        if (uploadPromise) fields.image = await uploadPromise
+        resolve(fields)
+      } catch (err) {
+        reject(err)
       }
     })
+    req.on('error', reject)
     req.pipe(bb)
-    await new Promise(resolve => bb.on('finish', resolve))
-    if (uploadPromise) fields.image = await uploadPromise
-  }
+  })
+}
 
+// shared create & update handler
+async function handleUpsert(req, res, isUpdate = false) {
+  const action = isUpdate ? 'update' : 'create'
   try {
+    const contentType = req.headers['content-type'] || ''
+    const fields = contentType.includes('multipart/form-data')
+      ? await parseMultipart(req, isUpdate ? req.params.id : Date.now().toString())
+      : (req.body || {})
+
     const data = {
       name: fields.name,
       price: Number(fields.price),
       category: fields.category,
-      categorySlug: toUrlSafeSlug(fields.category),
       minOrder: fields.minOrder ? Number(fields.minOrder) : 1,
       wholesalePrice: fields.wholesalePrice
         ? Number(fields.wholesalePrice)
@@ -107,7 +142,6 @@ async function handleUpsert(req, res, isUpdate = false) {
         ? Number(fields.wholesaleMinQty)
         : null,
     }
-
 
     if (fields.image) data.image = fields.image
 
@@ -124,7 +158,9 @@ async function handleUpsert(req, res, isUpdate = false) {
       return res.status(201).json(product)
     }
   } catch (err) {
-    console.error(`productController.${isUpdate ? 'update' : 'create'} error:`, err)
+    console.error(`productController.${action} error:`, err.message || err)
+    if (err instanceof HttpError) return res.status(err.status).json({ msg: err.message })
+    if (err && err.http_code) return res.status(400).json({ msg: 'Cloudinary не прийняв зображення: ' + err.message })
     return res.status(500).json({
       msg: isUpdate ? 'Помилка оновлення товару' : 'Помилка створення товару',
     })
@@ -162,7 +198,7 @@ exports.remove = async (req, res) => {
 
     // Remove empty new orders
     await Order.deleteMany({
-      products: { $size: 0 },
+      products: mongoose.trusted({ $size: 0 }), // trusted: sanitizeFilter is on
       status: 'new',
     })
 

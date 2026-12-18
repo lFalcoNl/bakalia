@@ -3,7 +3,7 @@ const User = require('../models/User')
 
 exports.getAll = async (req, res) => {
   try {
-    const users = await User.find().select('-password')
+    const users = await User.find().select('-password -resetHash')
     res.json(users)
   } catch {
     res.status(500).json({ msg: 'Внутрішня помилка сервера' })
@@ -20,7 +20,7 @@ exports.approve = async (req, res) => {
       id,
       { isApproved: true, approvedAt: new Date() },
       { new: true }
-    ).select('-password')
+    ).select('-password -resetHash')
     if (!updated) {
       return res.status(404).json({ msg: 'Користувача не знайдено' })
     }
@@ -41,7 +41,7 @@ exports.remove = async (req, res) => {
 
 exports.getMe = async (req, res) => {
   try {
-    const me = await User.findById(req.user.id).select('-password')
+    const me = await User.findById(req.user.id).select('-password -resetHash')
     res.json(me)
   } catch {
     res.status(500).json({ msg: 'Внутрішня помилка сервера' })

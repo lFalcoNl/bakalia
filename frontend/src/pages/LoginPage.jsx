@@ -84,7 +84,7 @@ export default function LoginPage() {
                 type="password"
                 value={newPassword}
                 onChange={e => setNewPassword(e.target.value)}
-                placeholder="Новий пароль"
+                placeholder="Новий пароль (мін. 8 символів)"
                 className="w-full border p-2 rounded"
                 required
               />

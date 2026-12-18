@@ -138,7 +138,7 @@ export default function RegisterPage() {
           <div className="relative">
             <input
               type={showPassword ? 'text' : 'password'}
-              placeholder="Пароль"
+              placeholder="Пароль (мін. 8 символів)"
               value={password}
               onChange={e => setPassword(e.target.value)}
               className="border p-2 rounded w-full pr-10"

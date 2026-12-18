@@ -1,21 +1,24 @@
 // api/server.js
 require('dotenv').config();
 const express = require('express');
+const mongoose = require('mongoose');
+const rateLimit = require('express-rate-limit');
 const connectDB = require('./config/db');
 
+// Strip $-operators (e.g. {"$regex": ...}) from every query filter, so request
+// data can never turn into a MongoDB query operator.
+mongoose.set('sanitizeFilter', true);
+
 const app = express();
+app.disable('x-powered-by');
+// Render puts one proxy in front of the app; needed so rate limits see the real client IP.
+app.set('trust proxy', 1);
 
 // Whitelist of allowed origins
 const allowed = new Set([
   process.env.FRONTEND_URL,     // e.g. "https://bakalia.vercel.app"
   'http://localhost:5173'
 ]);
-
-// Debug: log every origin
-app.use((req, _res, next) => {
-  console.log('→ Origin header:', req.headers.origin);
-  next();
-});
 
 // Manual CORS middleware
 app.use((req, res, next) => {
@@ -43,10 +46,21 @@ app.use((req, res, next) => {
   next();
 });
 
-// Body parsing & DB
-app.use(express.json({ limit: '20mb' }));
-app.use(express.urlencoded({ limit: '20mb', extended: true }));
+// Body parsing & DB. Product images are multipart and bypass these parsers
+// (handled by Busboy with its own size limit), so JSON/form bodies stay small.
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ limit: '100kb', extended: false }));
 connectDB();
+
+// Rate limits against password guessing and mass sign-ups / reset spam.
+const limitMsg = { message: 'Забагато спроб. Спробуйте пізніше.' };
+const limiter = (windowMin, limit, extra = {}) => rateLimit({
+  windowMs: windowMin * 60 * 1000, limit, standardHeaders: 'draft-7', legacyHeaders: false, message: limitMsg, ...extra
+});
+// Login: 10 failed attempts per 15 min per IP (successful logins don't count).
+app.post('/api/auth/login', limiter(15, 10, { skipSuccessfulRequests: true }));
+app.post('/api/auth/forgot-password', limiter(60, 5));
+app.post('/api/auth/register', limiter(60, 5));
 
 
 // Health‐check
@@ -62,12 +76,23 @@ app.use('/api/backup', require('./routes/backup'))
 
 // Error handler
 app.use((err, _req, res, _next) => {
+  if (err.type === 'entity.too.large') {
+    return res.status(413).json({ msg: 'Запит завеликий' });
+  }
+  if (err.type === 'entity.parse.failed') {
+    return res.status(400).json({ msg: 'Невірний формат запиту' });
+  }
   if (err.code === 11000) {
     const field = Object.keys(err.keyPattern)[0];
     return res.status(400).json({ msg: `"${field}" must be unique` });
   }
   console.error(err);
   res.status(500).json({ msg: 'Internal server error' });
+});
+
+// Safety net: log instead of letting one failed promise take the whole server down.
+process.on('unhandledRejection', err => {
+  console.error('Unhandled promise rejection:', err);
 });
 
 module.exports = app;

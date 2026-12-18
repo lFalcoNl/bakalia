@@ -1,6 +1,19 @@
+const mongoose = require('mongoose')
 const Order = require('../models/Order')
 const Product = require('../models/Product')
 const User = require('../models/User')
+
+const MIN_ORDER_TOTAL = 2000   // ₴, same rule as the cart page
+const MAX_LINES = 200
+const MAX_QTY = 10000
+const round1 = n => Math.round(n * 10) / 10
+
+// Wholesale price applies only when the product really has one (> 0).
+function unitPrice(prod, qty) {
+  const wp = Number(prod.wholesalePrice)
+  const wq = Number(prod.wholesaleMinQty)
+  return wp > 0 && wq > 0 && qty >= wq ? wp : Number(prod.price)
+}
 
 // Снапшот товарів
 async function snapshotProducts(items) {
@@ -19,20 +32,11 @@ async function snapshotProducts(items) {
       
       const qty = Number(item.quantity)
 
-      // 🔑 WHOLESALE LOGIC
-      const isWholesale =
-        prod.wholesaleMinQty &&
-        qty >= prod.wholesaleMinQty
-
-      const price = isWholesale
-        ? prod.wholesalePrice
-        : prod.price
-
       return {
         productId: prod._id,
         name: prod.name,
-        price: Number(price), // ✅ IMPORTANT
-        quantity: Number(item.quantity)
+        price: unitPrice(prod, qty),
+        quantity: qty
       }
     })
   )
@@ -101,10 +105,62 @@ exports.getMyOrder = async (req, res) => {
   }
 }
 
+// Build order lines for a NEW order strictly from the database.
+// Never trusts price or name from the client. Returns { lines } or { error }.
+async function buildNewOrderLines(items) {
+  if (!Array.isArray(items) || items.length === 0) {
+    return { error: 'Корзина порожня' }
+  }
+  if (items.length > MAX_LINES) {
+    return { error: `Не більше ${MAX_LINES} позицій в одному замовленні` }
+  }
+
+  // Merge repeated products and validate each line
+  const qtyById = new Map()
+  for (const item of items) {
+    const id = item && item.productId
+    const qty = item && item.quantity
+    if (typeof id !== 'string' || !mongoose.Types.ObjectId.isValid(id)) {
+      return { error: 'Невірний товар у замовленні' }
+    }
+    if (!Number.isInteger(qty) || qty < 1 || qty > MAX_QTY) {
+      return { error: 'Невірна кількість товару' }
+    }
+    qtyById.set(id, (qtyById.get(id) || 0) + qty)
+  }
+
+  // trusted(): our own operator, allowed through sanitizeFilter
+  const products = await Product.find({ _id: mongoose.trusted({ $in: [...qtyById.keys()] }) })
+  const byId = new Map(products.map(p => [String(p._id), p]))
+
+  const lines = []
+  for (const [id, qty] of qtyById) {
+    const prod = byId.get(id)
+    if (!prod) {
+      return { error: 'Деякі товари більше не доступні. Оновіть корзину.' }
+    }
+    const min = prod.minOrder || 1
+    if (qty < min) {
+      return { error: `Мінімальна кількість для "${prod.name}" — ${min}` }
+    }
+    if (qty > MAX_QTY) {
+      return { error: 'Невірна кількість товару' }
+    }
+    lines.push({ productId: prod._id, name: prod.name, price: unitPrice(prod, qty), quantity: qty })
+  }
+
+  const total = round1(lines.reduce((s, l) => s + l.price * l.quantity, 0))
+  if (total < MIN_ORDER_TOTAL) {
+    return { error: `Мінімальна сума замовлення — ${MIN_ORDER_TOTAL} ₴` }
+  }
+  return { lines }
+}
+
 // POST /orders — створити або оновити активне замовлення
 exports.create = async (req, res) => {
   try {
-    const frozenProducts = await snapshotProducts(req.body.products)
+    const { lines: frozenProducts, error } = await buildNewOrderLines(req.body && req.body.products)
+    if (error) return res.status(400).json({ msg: error })
 
     const user = await User.findById(req.user._id, 'surname phone street')
     if (!user) return res.status(404).json({ msg: 'Користувача не знайдено' })

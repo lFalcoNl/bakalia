@@ -23,7 +23,7 @@ router.get('/', auth, roles('admin'), async (req, res) => {
         archive.pipe(res)
 
         const [users, products, orders] = await Promise.all([
-            User.find().lean(),
+            User.find().select('-password -resetHash').lean(),
             Product.find().lean(),
             Order.find().lean()
         ])
