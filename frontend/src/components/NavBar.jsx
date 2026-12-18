@@ -3,7 +3,7 @@
 // Phones & tablets: compact top bar + floating "Liquid Glass" tab bar
 // (iOS 26 style: glass capsule, lens bubble that follows the finger,
 // shrinks while scrolling down).
-import React, { useContext, useState, useEffect, useLayoutEffect, useRef } from 'react'
+import React, { useContext, useState, useEffect, useRef } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { AuthContext } from '../context/AuthContext'
 import { useCart } from '../context/CartContext'
@@ -192,9 +192,9 @@ function GlassTabBar({ links, bounce }) {
   useEffect(() => { setCompact(false) }, [pathname])
 
   const indexAt = clientX => {
-    const items = [...listRef.current.querySelectorAll(':scope > li')]
-    const i = items.findIndex(li => clientX < li.getBoundingClientRect().right)
-    return i === -1 ? n - 1 : i
+    const r = listRef.current.getBoundingClientRect()
+    const i = Math.floor(((clientX - r.left) / r.width) * n)
+    return Math.max(0, Math.min(n - 1, i))
   }
 
   // Touch, hold and slide across the bar: the lens follows the finger
@@ -230,18 +230,6 @@ function GlassTabBar({ links, bounce }) {
     window.addEventListener('pointerup', end)
     window.addEventListener('pointercancel', end)
   }
-
-  // Where each tab sits, so the bubble can follow tabs of different widths
-  const [boxes, setBoxes] = useState(null)
-  useLayoutEffect(() => {
-    const list = listRef.current
-    if (!list) return
-    const measure = () => setBoxes([...list.querySelectorAll(':scope > li')].map(li => ({ left: li.offsetLeft, width: li.offsetWidth })))
-    measure()
-    const ro = new ResizeObserver(measure)
-    list.querySelectorAll(':scope > li').forEach(li => ro.observe(li))
-    return () => ro.disconnect()
-  }, [n, compact])
 
   // Full words, never "Замовле…": shrink a label that does not fit its tab
   useEffect(() => {
@@ -282,18 +270,18 @@ function GlassTabBar({ links, bounce }) {
           ref={listRef}
           onPointerDown={onPointerDown}
           onClickCapture={e => { if (suppressClick.current) { e.preventDefault(); e.stopPropagation() } }}
-          className={`relative z-[1] h-full p-1 select-none touch-none ${n >= 5 ? 'flex' : 'grid'}`}
-          style={n >= 5 ? undefined : { gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}
+          className="relative z-[1] grid h-full p-1 select-none touch-none"
+          style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}
         >
           {/* Selection bubble: soft grey at rest, a clear magnifying lens while touched */}
-          {bubbleIndex !== -1 && boxes?.[bubbleIndex] && (
+          {bubbleIndex !== -1 && (
             <motion.span
               aria-hidden="true"
               className={`absolute top-1 bottom-1 rounded-full ${pressed ? 'liquid-lens' : 'bg-[rgba(118,118,128,0.14)]'}`}
               initial={false}
               animate={{
-                left: boxes[bubbleIndex].left,
-                width: boxes[bubbleIndex].width,
+                left: `calc(${(bubbleIndex * 100) / n}% + 4px - ${(bubbleIndex * 8) / n}px)`,
+                width: `calc(${100 / n}% - ${8 / n}px)`,
                 scale: pressed ? 1.16 : 1,
               }}
               transition={{ type: 'spring', stiffness: 520, damping: 38, mass: 0.8 }}
@@ -303,7 +291,7 @@ function GlassTabBar({ links, bounce }) {
           {links.map(({ to, label, Icon, badge, end }, i) => {
             const lit = i === bubbleIndex
             return (
-              <li key={to} className={`relative min-w-0 ${n >= 5 ? 'flex-[1_1_auto]' : ''}`}>
+              <li key={to} className="relative min-w-0">
                 <NavLink
                   to={to}
                   end={end}
