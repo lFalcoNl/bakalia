@@ -31,10 +31,6 @@ export default function ProductCard({ product, layout = 'tile' }) {
   const isBulkActive =
     hasBulkPrice && safeQty >= product.wholesaleMinQty
 
-  const remainingToBulk = hasBulkPrice
-    ? Math.max(product.wholesaleMinQty - safeQty, 0)
-    : 0
-
   const displayPrice = isBulkActive
     ? product.wholesalePrice
     : product.price
@@ -114,97 +110,68 @@ export default function ProductCard({ product, layout = 'tile' }) {
     ? Math.round((1 - product.wholesalePrice / product.price) * 100)
     : 0
   const lineTotal = Math.round(Number(displayPrice) * safeQty * 100) / 100
-  const bulkProgress = hasBulkPrice
-    ? Math.min(1, safeQty / product.wholesaleMinQty)
-    : 0
 
-  // One tap on a price tier sets the quantity that unlocks it
+  // One tap on the lower price sets the quantity that unlocks it
   const pickTier = qty => setQuantity(Math.max(minOrder, qty))
 
-  // Current price: right side, big and green. Shows the regular price struck
-  // through once the lower price applies.
-  const currentPrice = (
-    <div className="text-right flex-shrink-0">
-      <p className="text-caption text-label-secondary">Поточна ціна</p>
-      <div className="flex items-baseline justify-end gap-1.5">
-        {isBulkActive && (
-          <span className="text-subhead text-label-tertiary line-through tabular">{product.price}</span>
-        )}
-        <motion.span
-          key={displayPrice}
-          initial={{ opacity: 0.4, scale: 0.94 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={spring}
-          className={`font-bold tabular leading-none tracking-tight text-tint ${isTile ? 'text-[34px]' : 'text-[28px]'}`}
-          style={{ transformOrigin: 'right bottom' }}
-        >
-          {displayPrice}
-          <span className={`ml-0.5 ${isTile ? 'text-[20px]' : 'text-[16px]'}`}>₴</span>
-        </motion.span>
-      </div>
-    </div>
-  )
-
-  // Lower price: left side, bold red (green once reached). Tap to set that quantity.
-  const lowerPrice = hasBulkPrice && (
-    <button
-      type="button"
-      onClick={() => !isBulkActive && pickTier(product.wholesaleMinQty)}
-      aria-label={isBulkActive
-        ? `Нижча ціна ${product.wholesalePrice} ₴ діє`
-        : `Встановити ${product.wholesaleMinQty} шт за ціною ${product.wholesalePrice} ₴`}
-      className="min-w-0 text-left -m-1.5 p-1.5 rounded-xl hover:bg-black/[0.03] active:bg-black/[0.05] transition-colors"
-    >
-      <p className="text-caption text-label-secondary">Нижча ціна</p>
-      <p className="flex items-baseline gap-1.5 flex-wrap">
-        <span className={`font-bold tabular leading-none transition-colors duration-300 ${isBulkActive ? 'text-tint' : 'text-sys-red'} ${isTile ? 'text-[26px]' : 'text-[22px]'}`}>
-          {product.wholesalePrice}<span className="text-[0.65em] ml-0.5">₴</span>
-        </span>
-        <span className={`font-semibold text-label ${isTile ? 'text-subhead' : 'text-footnote'}`}>від {product.wholesaleMinQty} шт</span>
-      </p>
-    </button>
-  )
-
-  const bulkProgressRow = hasBulkPrice && (
-    <div className="flex items-center gap-2.5">
-      <div className={`flex-1 h-1 rounded-full overflow-hidden transition-colors duration-300 ${isBulkActive ? 'bg-[rgba(30,107,58,0.15)]' : 'bg-[rgba(255,59,48,0.15)]'}`}>
-        <motion.div
-          className={`h-full rounded-full transition-colors duration-300 ${isBulkActive ? 'bg-tint' : 'bg-sys-red'}`}
-          initial={false}
-          animate={{ width: `${bulkProgress * 100}%` }}
-          transition={{ type: 'spring', stiffness: 220, damping: 30 }}
-        />
-      </div>
-      <span className={`flex items-center gap-1 text-footnote font-semibold tabular transition-colors duration-300 ${isBulkActive ? 'text-tint' : 'text-sys-red'}`}>
-        {isBulkActive
-          ? <><FiCheck size={13} strokeWidth={3} /> Нижча ціна діє</>
-          : <>ще {remainingToBulk} шт до {product.wholesalePrice} ₴</>}
-      </span>
-    </div>
-  )
+  // Prices: two equal columns on one line. Current price left (green, biggest),
+  // lower price right (red, green once it applies). No panels, no bars.
+  const bigSize = isTile ? 'text-[34px]' : 'text-[28px]'
+  const lowSize = isTile ? 'text-[26px]' : 'text-[22px]'
+  const numRow = isTile ? 'h-[34px]' : 'h-[28px]'
 
   const priceBlock = outOfStock ? (
     <span className="inline-flex h-8 items-center px-3 rounded-full bg-fill text-subhead font-semibold text-label-secondary">
       Немає в наявності
     </span>
   ) : (
-    <div
-      className={hasBulkPrice
-        ? `rounded-2xl transition-colors duration-300 ${isTile ? 'p-3.5 space-y-3' : 'p-3 space-y-2.5'} ${isBulkActive ? 'bg-tint-soft' : 'bg-[rgba(255,59,48,0.06)]'}`
-        : ''}
-    >
-      <div className="flex items-end justify-between gap-3">
-        {lowerPrice || <span />}
-        {currentPrice}
+    <div className="flex items-stretch">
+      <div className="flex-1 min-w-0">
+        <div className={`flex items-end gap-1.5 ${numRow}`}>
+          <motion.span
+            key={displayPrice}
+            initial={{ opacity: 0.4, scale: 0.94 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={spring}
+            className={`font-bold tabular leading-none tracking-tight text-tint ${bigSize}`}
+            style={{ transformOrigin: 'left bottom' }}
+          >
+            {displayPrice}<span className="text-[0.6em] ml-0.5">₴</span>
+          </motion.span>
+          {isBulkActive && (
+            <span className="text-subhead text-label-tertiary line-through tabular leading-none mb-0.5">{product.price} ₴</span>
+          )}
+        </div>
+        <p className="mt-1.5 text-footnote text-label-secondary">за шт</p>
       </div>
-      {bulkProgressRow}
+
+      {hasBulkPrice && (
+        <button
+          type="button"
+          onClick={() => !isBulkActive && pickTier(product.wholesaleMinQty)}
+          aria-label={isBulkActive
+            ? `Нижча ціна ${product.wholesalePrice} ₴ діє`
+            : `Встановити ${product.wholesaleMinQty} шт за ціною ${product.wholesalePrice} ₴`}
+          className="flex-1 min-w-0 pl-4 border-l border-black/[0.08] text-left active:opacity-60 transition-opacity"
+        >
+          <span className={`flex items-end ${numRow}`}>
+            <span className={`font-bold tabular leading-none tracking-tight transition-colors duration-300 ${isBulkActive ? 'text-tint' : 'text-sys-red'} ${lowSize}`}>
+              {product.wholesalePrice}<span className="text-[0.6em] ml-0.5">₴</span>
+            </span>
+          </span>
+          <span className={`mt-1.5 flex items-center gap-1 text-footnote font-semibold tabular transition-colors duration-300 ${isBulkActive ? 'text-tint' : 'text-sys-red'}`}>
+            {isBulkActive && <FiCheck size={13} strokeWidth={3} />}
+            від {product.wholesaleMinQty} шт
+          </span>
+        </button>
+      )}
     </div>
   )
 
   // Badge on the photo so the saving is visible while scrolling
   const discountBadge = hasBulkPrice && discountPct > 0 && !outOfStock && (
     <span className={`absolute top-2 right-2 inline-flex items-center h-7 px-2.5 rounded-full text-white text-footnote font-bold shadow tabular transition-colors duration-300 ${isBulkActive ? 'bg-tint' : 'bg-sys-red'}`}>
-      −{discountPct}% від {product.wholesaleMinQty} шт
+      −{discountPct}%
     </span>
   )
 
@@ -267,14 +234,14 @@ export default function ProductCard({ product, layout = 'tile' }) {
             type="button"
             onClick={openZoom}
             aria-label={`Збільшити фото: ${product.name}`}
-            className="relative w-full aspect-[4/3] bg-white group"
+            className="relative w-full aspect-square bg-grouped overflow-hidden group"
           >
             <img
               src={imgSrc}
               alt={product.name}
               loading="lazy"
               decoding="async"
-              className="w-full h-full object-contain transition-transform duration-500 ease-ios-out group-hover:scale-[1.03]"
+              className="w-full h-full object-cover transition-transform duration-500 ease-ios-out group-hover:scale-[1.03]"
             />
             {inCartBadge}
             {discountBadge}
