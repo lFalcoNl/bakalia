@@ -273,15 +273,16 @@ function GlassTabBar({ links, bounce }) {
 
   return (
     <div
-      className={`lg:hidden fixed inset-x-0 z-50 flex justify-center ${n >= 5 ? 'px-2' : 'px-4'} pointer-events-none print:hidden`}
+      className={`lg:hidden fixed inset-x-0 z-50 flex justify-center px-2 pointer-events-none print:hidden`}
       style={{ bottom: 'var(--tabbar-offset)' }}
     >
       <motion.nav
         aria-label="Навігація"
-        className={`liquid-glass pointer-events-auto rounded-full w-full ${n >= 5 ? 'max-w-[480px]' : 'max-w-[440px]'}`}
+        className="liquid-glass pointer-events-auto rounded-full w-full"
         animate={{ height: compact ? 50 : 64, scale: compact ? 0.94 : 1, y: compact ? 4 : 0 }}
         transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-        style={{ originY: 1 }}
+        // One full-width capsule on every screen, signed in or not
+        style={{ originY: 1, maxWidth: 480 }}
       >
         <ul
           ref={listRef}
@@ -336,7 +337,7 @@ function GlassTabBar({ links, bounce }) {
                         exit={{ opacity: 0, height: 0 }}
                         transition={{ duration: 0.18 }}
                         data-tab-label
-                        className={`block max-w-full whitespace-nowrap overflow-hidden pt-[3px] leading-[12px] font-semibold transition-colors duration-200 ${n >= 5 ? 'text-[10px] tracking-[-0.2px] px-1.5' : 'text-[10px] tracking-[0.1px] px-1'} ${lit ? 'text-tint' : 'text-label'}`}
+                        className={`block max-w-full whitespace-nowrap overflow-hidden pt-[3px] leading-[12px] font-semibold transition-colors duration-200 text-[10px] tracking-[-0.2px] px-1.5 ${lit ? 'text-tint' : 'text-label'}`}
                       >
                         {label}
                       </motion.span>
