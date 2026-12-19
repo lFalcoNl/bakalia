@@ -9,18 +9,16 @@ const util = require('util');
 const OLD_DB = '';
 const NEW_DB = '';
 
-// Cloudinary config
+// Cloudinary config: read from the environment, never hard-code keys here.
 const oldCloudinary = cloudinary.config({
-    cloud_name: 'da1s0wrkj',
-    api_key: '***REMOVED***',
-    api_secret: '***REMOVED***',
+    cloud_name: process.env.OLD_CLOUDINARY_CLOUD,
+    api_key: process.env.OLD_CLOUDINARY_KEY,
+    api_secret: process.env.OLD_CLOUDINARY_SECRET,
 });
-// ***REMOVED***
-// ***REMOVED***
 const newCloudinary = {
-    cloud_name: 'dxibg3lql',
-    api_key: '***REMOVED***',
-    api_secret: '***REMOVED***',
+    cloud_name: process.env.CLOUDINARY_CLOUD,
+    api_key: process.env.CLOUDINARY_KEY,
+    api_secret: process.env.CLOUDINARY_SECRET,
 };
 
 // Product schema (simplified)
