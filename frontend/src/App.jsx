@@ -22,19 +22,23 @@ import ScrollToTop from './components/ScrollToTop'
 
 export default function App() {
   const location = useLocation()
+  // Sign-in screens: the form sits in the middle of the screen and there is no footer,
+  // since the logo and site name are already on screen
+  const isAuth = ['/login', '/register'].includes(location.pathname)
 
   return (
     // reducedMotion="user": springs and fades turn off when the OS asks for less motion
     <MotionConfig reducedMotion="user">
-      <div className="flex flex-col min-h-screen bg-grouped">
+      <div className="flex flex-col min-h-screen min-h-[100dvh] bg-grouped">
         <NavBar />
 
         <ScrollToTop />
 
-        <main className="flex-grow w-full max-w-[1300px] mx-auto px-4 pt-4 pb-8 sm:pt-6">
+        <main className={`flex-grow w-full max-w-[1300px] mx-auto px-4 pt-4 pb-8 sm:pt-6 ${isAuth ? 'flex flex-col' : ''}`}>
           {/* Pages cross-fade in place, like switching tabs on iOS (no vertical movement) */}
           <motion.div
             key={location.pathname}
+            className={isAuth ? 'flex-1 flex flex-col' : undefined}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.22, ease: [0.25, 0.1, 0.25, 1] }}
@@ -68,7 +72,7 @@ export default function App() {
           </motion.div>
         </main>
 
-        <Footer />
+        {!isAuth && <Footer />}
         {/* Room for the bottom tab bar on phones/tablets */}
         <div className="tabbar-space lg:hidden print:hidden" aria-hidden="true" />
         <ScrollToTopButton />

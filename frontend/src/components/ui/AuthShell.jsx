@@ -62,7 +62,7 @@ export function ApprovalNote({ children }) {
 
 export default function AuthShell({ title, children }) {
   return (
-    <div className="flex justify-center items-start sm:items-center min-h-[70vh] py-4 sm:py-10">
+    <div className="flex-1 flex justify-center items-center py-4 sm:py-10">
       <motion.div
         className="w-full max-w-[400px]"
         initial={{ opacity: 0 }}
