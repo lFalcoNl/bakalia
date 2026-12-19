@@ -137,7 +137,7 @@ export default function ProductCard({ product, layout = 'tile' }) {
   // Both prices share one size, picked so the longest one fits the column
   const leftText = hasBulkPrice ? (isBulkActive ? `−${formatMoney(savings)}` : formatMoney(product.wholesalePrice)) : ''
   const rightText = formatMoney(displayPrice)
-  const longest = Math.max(leftText.length, rightText.length + (isBulkActive ? 3 : 0), hasBulkPrice ? 0 : rightText.length - 3)
+  const longest = Math.max(leftText.length, rightText.length, hasBulkPrice ? 0 : rightText.length - 3)
   const sizes = isTile ? ['text-[38px]', 'text-[30px]', 'text-[24px]', 'text-[20px]'] : ['text-[30px]', 'text-[25px]', 'text-[21px]', 'text-[18px]']
   const bigSize = sizes[longest <= 5 ? 0 : longest <= 7 ? 1 : longest <= 9 ? 2 : 3]
   const lowSize = bigSize
@@ -174,11 +174,8 @@ export default function ProductCard({ product, layout = 'tile' }) {
           </span>
         </button>
       )}
-      <div className={`flex-1 min-w-0 flex flex-col ${hasBulkPrice ? 'pl-4 border-l border-black/[0.08]' : ''} items-end text-right}`}>
-        <div className={`flex items-end gap-1.5 ${numRow}`}>
-          {isBulkActive && (
-            <span className="text-subhead text-label-tertiary line-through tabular leading-none mb-0.5 whitespace-nowrap">{formatMoney(product.price)} ₴</span>
-          )}
+      <div className={`flex-1 min-w-0 flex flex-col ${hasBulkPrice ? 'pl-4 border-l border-black/[0.08]' : ''} items-end text-right`}>
+        <div className={`flex items-end ${numRow}`}>
           <motion.span
             key={displayPrice}
             initial={{ opacity: 0.4, scale: 0.94 }}
@@ -190,7 +187,11 @@ export default function ProductCard({ product, layout = 'tile' }) {
             {rightText}<span className="text-[0.6em] ml-0.5">₴</span>
           </motion.span>
         </div>
-        <p className="mt-1.5 h-[18px] flex items-center text-footnote text-label-secondary">за шт</p>
+        {/* The old price sits on this line, so the big price always has room */}
+        <p className="mt-1.5 h-[18px] flex items-center gap-1.5 text-footnote text-label-secondary whitespace-nowrap">
+          {isBulkActive && <span className="line-through text-label-tertiary tabular">{formatMoney(product.price)} ₴</span>}
+          за шт
+        </p>
       </div>
 
     </div>
