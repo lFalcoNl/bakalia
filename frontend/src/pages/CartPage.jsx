@@ -1,4 +1,5 @@
 // frontend/src/pages/CartPage.jsx
+import { imgProps } from '../utils/img'
 import React, { useContext, useState, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useCart } from '../context/CartContext'
@@ -218,7 +219,8 @@ export default function CartPage() {
                   >
                     <div className="p-3 sm:p-4 grid grid-cols-[64px_minmax(0,1fr)_auto] sm:grid-cols-[72px_minmax(0,1fr)_auto_auto] gap-x-3 sm:gap-x-4 gap-y-3 items-center">
                       <img
-                        src={product.image || '/images/categories/nophoto.png'}
+                        {...imgProps(product.image || '/images/categories/nophoto.png', 72)}
+                        decoding="async"
                         alt={product.name}
                         className="row-span-2 sm:row-span-1 w-16 h-16 sm:w-[72px] sm:h-[72px] object-cover rounded-xl bg-fill self-start sm:self-center"
                       />

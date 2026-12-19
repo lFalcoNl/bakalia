@@ -7,6 +7,7 @@ import { useNotification } from '../context/NotificationContext'
 import CollapsibleText from './CollapsibleText'
 import { FiShoppingBag, FiRotateCw, FiCheck, FiX } from 'react-icons/fi'
 import { Stepper, spring } from './ui'
+import { imgProps, imgUrl } from '../utils/img'
 import { hasBulkPrice as hasBulk, bulkApplies, unitPrice, lineTotal, roundMoney, formatMoney, clampQty, MAX_QTY } from '../utils/pricing'
 
 export default function ProductCard({ product, layout = 'tile' }) {
@@ -326,7 +327,7 @@ export default function ProductCard({ product, layout = 'tile' }) {
             className="relative w-full aspect-square bg-grouped overflow-hidden group"
           >
             <img
-              src={imgSrc}
+              {...imgProps(imgSrc, 400)}
               alt={product.name}
               loading="lazy"
               decoding="async"
@@ -363,7 +364,7 @@ export default function ProductCard({ product, layout = 'tile' }) {
               className="relative w-[96px] h-[96px] flex-shrink-0 rounded-2xl overflow-hidden bg-fill group"
             >
               <img
-                src={imgSrc}
+                {...imgProps(imgSrc, 96)}
                 alt={product.name}
                 loading="lazy"
                 decoding="async"
@@ -400,7 +401,7 @@ export default function ProductCard({ product, layout = 'tile' }) {
           aria-label={product.name}
         >
           <img
-            src={imgSrc}
+            src={imgUrl(imgSrc, 1400)}
             alt={product.name}
             className={`max-h-[80vh] max-w-full object-contain rounded-2xl shadow-2xl transition-transform duration-300 ease-ios-out ${isZoomed ? 'scale-100' : 'scale-90'}`}
           />

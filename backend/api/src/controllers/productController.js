@@ -9,20 +9,15 @@ const Busboy = require('busboy')
 // GET /api/products[?category=slug]
 exports.getAll = async (req, res) => {
   try {
-    let products = await Product.find().sort({ createdAt: -1 })
-
+    const filter = {}
     if (req.query.category) {
-      const slug = req.query.category
-      const categoryName = slugMap[slug]
-
-      if (categoryName) {
-        products = products.filter(p => p.category === categoryName)
-      } else {
-        // Порожній результат, якщо slug некоректний
-        products = []
-      }
+      const categoryName = slugMap[String(req.query.category)]
+      // Порожній результат, якщо slug некоректний
+      if (!categoryName) return res.json([])
+      filter.category = categoryName
     }
-
+    // lean(): plain objects, no Mongoose documents to build for every product
+    const products = await Product.find(filter).sort({ createdAt: -1 }).lean()
     res.json(products)
   } catch (err) {
     console.error('productController.getAll error:', err)
@@ -52,7 +47,7 @@ exports.getByCategory = async (req, res) => {
       return res.status(404).json({ msg: 'Категорія не знайдена' })
     }
 
-    const products = await Product.find({ category: categoryName }).sort({ createdAt: -1 })
+    const products = await Product.find({ category: categoryName }).sort({ createdAt: -1 }).lean()
     res.json(products)
   } catch (err) {
     console.error('productController.getByCategory error:', err)

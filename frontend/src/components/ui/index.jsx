@@ -20,6 +20,15 @@ export const itemVariants = {
   visible: { opacity: 1, y: 0, transition: easeOut },
 }
 
+// For long lists (hundreds of products): only the first rows fade in one after
+// another; the rest appear at once, so the list never takes seconds to show.
+// Use longListVariants on the parent and custom={index} on each item.
+export const longListVariants = { hidden: {}, visible: {} }
+export const longItemVariants = {
+  hidden: { opacity: 0, y: 12 },
+  visible: (i = 0) => ({ opacity: 1, y: 0, transition: { ...easeOut, delay: 0.02 + Math.min(i, 12) * 0.035 } }),
+}
+
 const cx = (...c) => c.filter(Boolean).join(' ')
 
 /* ---------------- Activity indicator ---------------- */

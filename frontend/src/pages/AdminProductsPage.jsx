@@ -19,14 +19,21 @@ import {
 } from 'react-icons/fi'
 import { useConfirm } from '../hooks/useConfirm'
 import { formatMoney } from '../utils/pricing'
-import { PageHeader, Spinner, SearchField, Button, IconButton, SortTh, EmptyState, plural, spring, listVariants, itemVariants } from '../components/ui'
+import { PageHeader, Spinner, SearchField, Button, IconButton, SortTh, EmptyState, plural, spring, longListVariants, longItemVariants } from '../components/ui'
+import useProgressiveList from '../hooks/useProgressiveList'
+import useMediaQuery from '../hooks/useMediaQuery'
+import { AdminProductSkeletons } from '../components/ui/Skeletons'
+import { imgProps } from '../utils/img'
+import { getCached, setCached } from '../utils/listCache'
 
 export default function AdminProductsPage() {
   const { addNotification } = useNotification()
   const navigate = useNavigate()
 
-  const [products, setProducts] = useState([])
-  const [productsLoading, setProductsLoading] = useState(true)
+  // The last loaded list shows at once on a repeat visit; a fresh one loads behind it
+  const [products, setProducts] = useState(() => getCached('products') || [])
+  const [productsLoading, setProductsLoading] = useState(() => !getCached('products'))
+  useEffect(() => { if (products.length) setCached('products', products) }, [products])
   const [refreshing, setRefreshing] = useState(false)
 
   // Search filter
@@ -54,7 +61,6 @@ export default function AdminProductsPage() {
   // Load products
   useEffect(() => {
     let mounted = true
-    setProductsLoading(true)
     api
       .get('/products')
       .then(r => mounted && setProducts(r.data))
@@ -230,6 +236,11 @@ export default function AdminProductsPage() {
       p.category.toLowerCase().includes(term)
     )
   }, [search, sortedProducts])
+
+  // Hundreds of rows: draw the first part now, the next ones while scrolling,
+  // and only the layout this screen uses (table on desktop, cards on phones)
+  const { visible, hasMore, sentinelRef } = useProgressiveList(displayed, 40)
+  const isDesktop = useMediaQuery('(min-width: 1024px)')
 
   // UI-only state: is the "new product" form expanded
   const [addOpen, setAddOpen] = useState(false)
@@ -487,13 +498,13 @@ export default function AdminProductsPage() {
 
       {/* TABLE OR LOADER */}
       {productsLoading ? (
-        <Spinner className="py-16" label="Завантаження товарів" />
+        <AdminProductSkeletons desktop={isDesktop} />
       ) : displayed.length === 0 ? (
         <EmptyState title="Нічого не знайдено" text={search ? `За запитом «${search}» товарів немає.` : undefined} />
       ) : (
         <>
           {/* Desktop table */}
-          <div className="hidden lg:block surface shadow-card overflow-x-auto">
+          {isDesktop && <div className="surface shadow-card overflow-x-auto">
             <table className="min-w-full text-subhead">
               <thead className="hairline-b">
                 <tr>
@@ -511,7 +522,7 @@ export default function AdminProductsPage() {
               </thead>
 
               <tbody>
-                {displayed.map((p, idx) => {
+                {visible.map((p, idx) => {
                   const isEditing = editingId === p._id
                   const rowNumber = displayed.length - idx
                   return (
@@ -520,9 +531,12 @@ export default function AdminProductsPage() {
                       <td className="px-3 py-2 text-center">
                         {isEditing ? photoPicker : (
                           <img
-                            src={p.image || '/images/categories/nophoto.png'}
+                            {...imgProps(p.image || '/images/categories/nophoto.png', 40)}
                             alt={p.name}
                             loading="lazy"
+                            decoding="async"
+                            width={40}
+                            height={40}
                             className="h-10 w-10 object-cover rounded-lg mx-auto bg-fill"
                           />
                         )}
@@ -619,25 +633,28 @@ export default function AdminProductsPage() {
                 })}
               </tbody>
             </table>
-          </div>
+          </div>}
 
           {/* Phone & tablet cards */}
-          <motion.ul className="lg:hidden grid sm:grid-cols-2 gap-3" variants={listVariants} initial="hidden" animate="visible">
-            {displayed.map((p, idx) => {
+          {!isDesktop && <motion.ul className="grid sm:grid-cols-2 gap-3" variants={longListVariants} initial="hidden" animate="visible">
+            {visible.map((p, idx) => {
               const isEditing = editingId === p._id
               const rowNumber = displayed.length - idx
               return (
                 <motion.li
                   key={p._id}
-                  variants={itemVariants}
-                  layout="position"
+                  variants={longItemVariants}
+                  custom={idx}
                   className={`surface shadow-card p-3 ${isEditing ? 'ring-2 ring-tint/40' : ''}`}
                 >
                   <div className="flex gap-3">
                     <img
-                      src={p.image || '/images/categories/nophoto.png'}
+                      {...imgProps(p.image || '/images/categories/nophoto.png', 64)}
                       alt={p.name}
                       loading="lazy"
+                      decoding="async"
+                      width={64}
+                      height={64}
                       className="h-16 w-16 object-cover rounded-xl bg-fill flex-shrink-0"
                     />
                     <div className="flex-1 min-w-0">
@@ -677,7 +694,14 @@ export default function AdminProductsPage() {
                 </motion.li>
               )
             })}
-          </motion.ul>
+          </motion.ul>}
+
+          {/* Reaching this loads the next part of the list */}
+          {hasMore && (
+            <div ref={sentinelRef} className="py-6 flex justify-center" aria-hidden="true">
+              <Spinner size={22} />
+            </div>
+          )}
         </>
       )}
       {ConfirmUI}

@@ -1,5 +1,5 @@
 // frontend/src/pages/CategoryPage.jsx
-import React, { useState, useEffect, useCallback } from 'react'
+import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { useParams } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import api from '../api/api'
@@ -7,15 +7,20 @@ import { useNotification } from '../context/NotificationContext'
 import SearchSort from '../components/SearchSort'
 import ProductCard from '../components/ProductCard'
 import { categories } from '../constants/categories'
-import { PageHeader, Spinner, EmptyState, plural, listVariants, itemVariants } from '../components/ui'
+import { PageHeader, Spinner, EmptyState, plural, longListVariants, longItemVariants } from '../components/ui'
+import useProgressiveList from '../hooks/useProgressiveList'
+import { ProductSkeletons } from '../components/ui/Skeletons'
+import { getCached, setCached } from '../utils/listCache'
 import { FiSearch } from 'react-icons/fi'
 
 export default function CategoryPage() {
     const { category: slug } = useParams()
     const { addNotification } = useNotification()
 
-    const [products, setProducts] = useState([])
-    const [loading, setLoading] = useState(true)
+    // A category seen earlier in this tab shows at once; a fresh copy loads behind it
+    const cacheKey = `category:${slug}`
+    const [products, setProducts] = useState(() => getCached(cacheKey) || [])
+    const [loading, setLoading] = useState(() => !getCached(cacheKey))
     const [search, setSearch] = useState('')
     // Big tiles by default; the shopper's choice is remembered on this device
     const [view, setView] = useState(() => {
@@ -31,12 +36,14 @@ export default function CategoryPage() {
 
     // 2) Fetch only this category’s products
     const fetchProducts = useCallback(async () => {
-        setLoading(true)
+        const cached = getCached(`category:${slug}`)
+        setProducts(cached || [])
+        setLoading(!cached)
         try {
             const resp = await api.get(
                 `/products?category=${encodeURIComponent(slug)}`
             )
-            setProducts(resp.data)
+            setProducts(setCached(`category:${slug}`, resp.data))
         } catch {
             addNotification('Не вдалося завантажити товари цієї категорії')
         } finally {
@@ -49,21 +56,16 @@ export default function CategoryPage() {
         if (hasCategory) fetchProducts()
     }, [fetchProducts, hasCategory])
 
-    if (!currentCategory) {
-        return (
-            <EmptyState title="Категорію не знайдено" text={`Категорія «${slug}» не існує.`} />
-        )
-    }
 
-    // filter + search
+    // filter + search + sort, recomputed only when they change (the list shown
+    // in parts starts over whenever this result changes)
+    const sorted = useMemo(() => {
     const filtered = products.filter(p =>
         p.name.toLowerCase().includes(search.toLowerCase())
     )
 
-    // sort
-    const sorted = [...filtered]
-
-    sorted.sort((a, b) => {
+    const out = [...filtered]
+    out.sort((a, b) => {
         const aNA = a.price === 0
         const bNA = b.price === 0
 
@@ -90,6 +92,15 @@ export default function CategoryPage() {
                 return 0
         }
     })
+    return out
+    }, [products, search, sort])
+    const { visible, hasMore, sentinelRef } = useProgressiveList(sorted, 24)
+
+    if (!currentCategory) {
+        return (
+            <EmptyState title="Категорію не знайдено" text={`Категорія «${slug}» не існує.`} />
+        )
+    }
 
 
     return (
@@ -111,7 +122,7 @@ export default function CategoryPage() {
             />
 
             {loading ? (
-                <Spinner className="py-24" label="Завантаження товарів" />
+                <ProductSkeletons view={view} />
             ) : sorted.length === 0 ? (
                 <EmptyState
                     icon={<FiSearch size={40} />}
@@ -123,16 +134,21 @@ export default function CategoryPage() {
                     className={view === 'list'
                         ? 'grid grid-cols-1 lg:grid-cols-2 gap-3'
                         : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 lg:gap-5'}
-                    variants={listVariants}
+                    variants={longListVariants}
                     initial="hidden"
                     animate="visible"
                 >
-                    {sorted.map(p => (
-                        <motion.li key={p._id} variants={itemVariants} layout="position">
+                    {visible.map((p, i) => (
+                        <motion.li key={p._id} variants={longItemVariants} custom={i}>
                             <ProductCard product={p} layout={view} />
                         </motion.li>
                     ))}
                 </motion.ul>
+            )}
+            {!loading && hasMore && (
+                <div ref={sentinelRef} className="py-6 flex justify-center" aria-hidden="true">
+                    <Spinner size={22} />
+                </div>
             )}
         </div>
     )
