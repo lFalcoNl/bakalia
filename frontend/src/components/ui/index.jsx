@@ -126,8 +126,38 @@ export function IconButton({ label, tone = 'default', className = '', children, 
 }
 
 /* ---------------- Page header (large title) ---------------- */
-export function PageHeader({ title, subtitle, back = false, onBack, actions, className = '' }) {
+export function PageHeader({ title, subtitle, back = false, onBack, actions, className = '', compact = false }) {
   const navigate = useNavigate()
+  // compact: the back arrow sits beside a smaller title (iOS inline title),
+  // so long lists start higher on a phone
+  if (compact) {
+    return (
+      <header className={cx('mb-3 sm:mb-5 flex items-center gap-1.5', className)}>
+        {back && (
+          <motion.button
+            type="button"
+            onClick={onBack || (() => navigate(-1))}
+            aria-label="Назад"
+            className="-ml-2 w-10 h-10 flex-shrink-0 rounded-full flex items-center justify-center text-tint hover:bg-tint-soft transition-colors"
+            whileTap={{ scale: 0.9 }}
+            transition={spring}
+          >
+            <FiChevronLeft size={28} strokeWidth={2.4} />
+          </motion.button>
+        )}
+        <motion.div
+          className="min-w-0 flex-1"
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={easeOut}
+        >
+          <h1 className="text-title2 sm:text-title1 text-label leading-tight truncate">{title}</h1>
+          {subtitle && <p className="text-footnote text-label-secondary leading-snug">{subtitle}</p>}
+        </motion.div>
+        {actions && <div className="flex items-center gap-1 flex-shrink-0">{actions}</div>}
+      </header>
+    )
+  }
   return (
     <header className={cx('mb-5 sm:mb-6', className)}>
       {back && (

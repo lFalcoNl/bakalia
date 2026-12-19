@@ -107,6 +107,7 @@ export default function CategoryPage() {
         <div>
             <PageHeader
                 back
+                compact
                 title={currentCategory.name}
                 subtitle={!loading ? `${products.length} ${plural(products.length, 'товар', 'товари', 'товарів')}` : ' '}
             />
