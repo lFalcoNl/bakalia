@@ -12,11 +12,13 @@ export default function AlertModal({
     confirmMode = false,
 }) {
     useEffect(() => {
-        if (isOpen) document.body.style.overflow = 'hidden'
-        else document.body.style.overflow = 'auto'
-
+        if (!isOpen) return
+        // Lock the page itself, not <body>: any overflow on <body> makes the
+        // sticky header and cart summary scroll away
+        const root = document.documentElement
+        root.style.overflow = 'hidden'
         return () => {
-            document.body.style.overflow = 'auto'
+            root.style.overflow = ''
         }
     }, [isOpen])
 

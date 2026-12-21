@@ -310,7 +310,7 @@ export default function CartPage() {
 
           {/* Summary & Actions: sticky above the tab bar on phones, side panel on desktop */}
           <motion.aside
-            className="sticky z-30 mt-4 lg:mt-0 bottom-[calc(var(--tabbar-clearance)-4px)] lg:top-20 lg:bottom-auto"
+            className="sticky z-30 mt-4 lg:mt-0 bottom-[calc(var(--tabbar-clearance)-4px)] lg:top-[88px] lg:bottom-auto"
             initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={easeOut}
           >
             <div className="rounded-3xl material-thick shadow-lift lg:shadow-card p-4 sm:p-5">

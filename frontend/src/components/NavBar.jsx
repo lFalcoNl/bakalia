@@ -1,5 +1,5 @@
 // frontend/src/components/NavBar.jsx
-// Desktop: translucent top bar with inline navigation.
+// Desktop: one floating Liquid Glass bar with the logo, navigation and account.
 // Phones & tablets: compact top bar + floating "Liquid Glass" tab bar
 // (iOS 26 style: glass capsule, lens bubble that follows the finger,
 // shrinks while scrolling down).
@@ -80,29 +80,25 @@ export default function NavBar() {
 
   return (
     <>
-      {/* ---------- Top bar ---------- */}
-      <header
-        className="sticky top-0 z-50 material-bar hairline-b print:hidden"
-        style={{ paddingTop: 'env(safe-area-inset-top)' }}
-      >
-        <div className="relative max-w-[1300px] mx-auto flex items-center h-[52px] lg:h-[60px] px-4 gap-3">
-          <NavLink to="/" className="flex items-center gap-2.5 flex-shrink-0 rounded-lg press" aria-label="Бакалійний двір, на головну">
+      {/* ---------- Top bar ----------
+          On desktop the header itself has no blur: a blurred parent would stop the glass
+          bar from showing the page behind it. It only fades the page out at the very top. */}
+      <header className="sticky top-0 z-50 max-lg:material-bar max-lg:hairline-b pt-[env(safe-area-inset-top)] lg:pt-[max(12px,env(safe-area-inset-top))] lg:px-4 lg:pointer-events-none lg:bg-gradient-to-b lg:from-grouped lg:from-[14px] lg:to-transparent print:hidden">
+        <div className="relative max-w-[1300px] lg:max-w-[1268px] mx-auto flex items-center h-[52px] px-4 gap-3 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:h-[60px] lg:pl-3 lg:pr-2.5 lg:liquid-glass lg:rounded-full lg:pointer-events-auto">
+          <NavLink to="/" className="relative z-[1] justify-self-start flex items-center gap-2.5 flex-shrink-0 rounded-lg press" aria-label="Бакалійний двір, на головну">
             <img
               src="/images/logo/mainLogo.png"
               alt=""
               className="h-8 w-8 lg:h-9 lg:w-9 rounded-[9px] shadow-[0_0_0_0.5px_rgba(0,0,0,0.12)]"
             />
-            <span className="hidden sm:block lg:hidden xl:block text-headline text-label">Бакалійний двір</span>
+            <span className={`hidden sm:block text-headline text-label whitespace-nowrap ${user?.role === 'admin' ? 'lg:hidden xl:block' : ''}`}>Бакалійний двір</span>
           </NavLink>
 
-          <div className="flex-1" />
+          <div className="flex-1 lg:hidden" />
 
-          {/* Desktop navigation: the same Liquid Glass capsule as the phone tab bar */}
-          <nav
-            className="hidden lg:block absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 liquid-glass rounded-full"
-            aria-label="Основна навігація"
-          >
-            <ul className="relative z-[1] flex items-center p-1">
+          {/* Desktop navigation: same tabs and sliding bubble as the phone tab bar */}
+          <nav className="hidden lg:block relative z-[1]" aria-label="Основна навігація">
+            <ul className="flex items-center gap-0.5">
               {links.map(({ to, label, Icon, badge, end }) => (
                 <li key={to}>
                   <NavLink
@@ -112,7 +108,7 @@ export default function NavBar() {
                     className="relative block rounded-full outline-offset-[-2px]"
                   >
                     {({ isActive }) => (
-                      <span className={`relative flex items-center gap-2 h-9 px-4 rounded-full text-subhead font-semibold transition-colors duration-200 ${isActive ? 'text-tint' : 'text-label hover:bg-[rgba(118,118,128,0.08)]'}`}>
+                      <span className={`relative flex items-center gap-2 h-10 px-3 xl:px-4 rounded-full text-subhead font-semibold transition-colors duration-200 ${isActive ? 'text-tint' : 'text-label hover:bg-[rgba(118,118,128,0.08)]'}`}>
                         {isActive && (
                           <motion.span
                             layoutId="nav-bubble"
@@ -136,9 +132,9 @@ export default function NavBar() {
 
           {/* User + logout */}
           {user && (
-            <div className="flex items-center gap-1 lg:gap-2 lg:ml-3 lg:pl-3 lg:border-l lg:border-separator min-w-0">
+            <div className="relative z-[1] justify-self-end flex items-center gap-1 lg:gap-2 min-w-0">
               <span
-                className="max-w-[120px] truncate text-subhead text-label-secondary"
+                className="max-w-[120px] xl:max-w-[190px] truncate text-subhead text-label-secondary"
                 title={user.surname}
               >
                 {firstName}
@@ -147,11 +143,11 @@ export default function NavBar() {
                 onClick={() => logout()}
                 whileTap={{ scale: 0.92 }}
                 transition={spring}
-                className="flex items-center gap-1.5 h-9 px-2.5 lg:px-3 rounded-full text-subhead font-medium text-sys-red hover:bg-[rgba(255,59,48,0.08)] transition-colors"
+                className="flex items-center gap-1.5 h-9 lg:h-10 px-2.5 lg:px-3.5 rounded-full text-subhead font-medium text-sys-red hover:bg-[rgba(255,59,48,0.08)] transition-colors"
                 aria-label="Вихід"
               >
                 <FiLogOut size={17} />
-                <span className="hidden lg:inline">Вихід</span>
+                <span className={`hidden ${user.role === 'admin' ? 'xl:inline' : 'lg:inline'}`}>Вихід</span>
               </motion.button>
             </div>
           )}
