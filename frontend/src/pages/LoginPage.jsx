@@ -10,6 +10,7 @@ import { PhoneDigits } from '../components/ui/PhoneField';
 import { Button } from '../components/ui';
 import { PasswordField, PasswordStrength, MatchHint } from '../components/ui/PasswordField';
 import { passwordIsValid } from '../utils/passwordPolicy';
+import { errorText } from '../utils/errorText'
 
 export default function LoginPage() {
   const { login } = useContext(AuthContext);
@@ -34,7 +35,7 @@ export default function LoginPage() {
       await login(phone, password);
       navigate(from, { replace: true });
     } catch (err) {
-      addNotification(err.response?.data?.message || 'Помилка при вході');
+      addNotification(errorText(err, 'Не вдалося увійти'));
     } finally { setLoading(false); }
   };
 
@@ -56,7 +57,7 @@ export default function LoginPage() {
       addNotification('Запит надіслано. Новий пароль запрацює після підтвердження адміністратором.');
       setIsReset(false);
     } catch (err) {
-      addNotification(err.response?.data?.message || 'Не вдалося подати запит. Спробуйте пізніше.');
+      addNotification(errorText(err, 'Не вдалося подати запит'));
     } finally {
       setLoading(false);
     }

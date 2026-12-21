@@ -7,11 +7,12 @@ import { useNotification } from '../context/NotificationContext'
 import SearchSort from '../components/SearchSort'
 import ProductCard from '../components/ProductCard'
 import { categories } from '../constants/categories'
-import { PageHeader, Spinner, EmptyState, plural, longListVariants, longItemVariants } from '../components/ui'
+import { PageHeader, Spinner, EmptyState, LoadError, plural, longListVariants, longItemVariants } from '../components/ui'
 import useProgressiveList from '../hooks/useProgressiveList'
 import { ProductSkeletons } from '../components/ui/Skeletons'
 import { getCached, setCached } from '../utils/listCache'
 import { FiSearch } from 'react-icons/fi'
+import { errorText, errorReason } from '../utils/errorText'
 
 export default function CategoryPage() {
     const { category: slug } = useParams()
@@ -21,6 +22,7 @@ export default function CategoryPage() {
     const cacheKey = `category:${slug}`
     const [products, setProducts] = useState(() => getCached(cacheKey) || [])
     const [loading, setLoading] = useState(() => !getCached(cacheKey))
+    const [loadError, setLoadError] = useState(null)
     const [search, setSearch] = useState('')
     // Big tiles by default; the shopper's choice is remembered on this device
     const [view, setView] = useState(() => {
@@ -39,13 +41,16 @@ export default function CategoryPage() {
         const cached = getCached(`category:${slug}`)
         setProducts(cached || [])
         setLoading(!cached)
+        setLoadError(null)
         try {
             const resp = await api.get(
                 `/products?category=${encodeURIComponent(slug)}`
             )
             setProducts(setCached(`category:${slug}`, resp.data))
-        } catch {
-            addNotification('Не вдалося завантажити товари цієї категорії')
+        } catch (err) {
+            // With an earlier copy on screen a short message is enough
+            if (cached) addNotification(errorText(err, 'Не вдалося оновити товари'))
+            else setLoadError(errorReason(err))
         } finally {
             setLoading(false)
         }
@@ -124,6 +129,8 @@ export default function CategoryPage() {
 
             {loading ? (
                 <ProductSkeletons view={view} />
+            ) : loadError ? (
+                <LoadError title="Не вдалося завантажити товари" reason={loadError} onRetry={fetchProducts} />
             ) : sorted.length === 0 ? (
                 <EmptyState
                     icon={<FiSearch size={40} />}

@@ -14,6 +14,7 @@ import { unitPrice, bulkApplies, hasBulkPrice, lineTotal, sumLines, roundMoney, 
 
 const MIN_TOTAL = 2000 // ₴, same rule as the server
 import { PageHeader, Spinner, EmptyState, Button, IconButton, Stepper, Pill, Section, orderStatusTone, plural, spring, easeOut, listVariants, itemVariants } from '../components/ui'
+import { errorText, errorReason } from '../utils/errorText'
 
 export default function CartPage() {
   const { cart, updateItem, removeItem, clearCart, totalPrice } = useCart()
@@ -49,20 +50,22 @@ export default function CartPage() {
       quantity: p.quantity
     })))
 
+  const [historyError, setHistoryError] = useState(null)
   const fetchOrders = useCallback(async () => {
     setOrdersLoading(true)
+    setHistoryError(null)
     try {
       const resp = await api.get('/orders/my')
       const data = Array.isArray(resp.data)
         ? resp.data.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
         : []
       setOrders(data)
-    } catch {
-      addNotification('Не вдалося завантажити історію замовлень')
+    } catch (err) {
+      setHistoryError(errorReason(err))
     } finally {
       setOrdersLoading(false)
     }
-  }, [addNotification])
+  }, [])
 
   useEffect(() => { fetchOrders() }, [fetchOrders])
   useEffect(() => {
@@ -104,8 +107,8 @@ export default function CartPage() {
       addNotification('Замовлення успішно створено')
       clearCart()
       await fetchOrders()
-    } catch {
-      addNotification('Не вдалося оформити замовлення')
+    } catch (err) {
+      addNotification(errorText(err, 'Не вдалося оформити замовлення'))
     } finally {
       setLoading(false)
     }
@@ -378,6 +381,12 @@ export default function CartPage() {
       <Section title="Історія замовлень" className="mt-12">
         {ordersLoading ? (
           <Spinner className="py-10" label="Завантаження історії" />
+        ) : historyError ? (
+          <div className="surface shadow-card px-4 py-6 text-center" role="alert">
+            <p className="text-subhead text-label">Не вдалося завантажити історію замовлень</p>
+            <p className="mt-1 text-subhead text-label-secondary">{historyError}</p>
+            <button type="button" onClick={fetchOrders} className="mt-2 h-11 px-4 rounded-full text-subhead font-semibold text-tint hover:bg-tint-soft transition-colors">Спробувати ще раз</button>
+          </div>
         ) : !orders.length ? (
           <p className="surface shadow-card px-4 py-6 text-subhead text-label-secondary text-center">Ви ще не робили замовлень</p>
         ) : (

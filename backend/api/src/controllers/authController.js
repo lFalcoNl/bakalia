@@ -73,7 +73,7 @@ exports.login = async (req, res) => {
     // "unknown phone" and "wrong password".
     const valid = await bcrypt.compare(password, user ? user.password : DUMMY_HASH)
     if (!user || !valid) {
-      return res.status(400).json({ message: 'Невірні дані' })
+      return res.status(400).json({ message: 'Невірний номер телефону або пароль' })
     }
     // Only someone who knows the password learns that the account is pending.
     if (!user.isApproved) {

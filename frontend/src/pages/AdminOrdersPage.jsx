@@ -19,7 +19,8 @@ import {
 } from 'react-icons/fi'
 import { useConfirm } from '../hooks/useConfirm'
 import { lineTotal, sumLines, formatMoney } from '../utils/pricing'
-import { PageHeader, Spinner, SearchField, IconButton, Pill, EmptyState, SegmentedControl, plural, spring, listVariants, itemVariants } from '../components/ui'
+import { PageHeader, Spinner, SearchField, IconButton, Pill, EmptyState, LoadError, SegmentedControl, plural, spring, listVariants, itemVariants } from '../components/ui'
+import { errorText, errorReason } from '../utils/errorText'
 
 const statuses = [
   { value: 'new', label: 'Нове' },
@@ -60,17 +61,19 @@ export default function AdminOrdersPage() {
 
 
 
+  const [loadError, setLoadError] = useState(null)
   const fetchOrders = useCallback(async () => {
     setOrdersLoading(true)
+    setLoadError(null)
     try {
       const { data } = await api.get('/orders')
       setOrders(Array.isArray(data) ? data : [])
-    } catch {
-      addNotification('Помилка завантаження замовлень')
+    } catch (err) {
+      setLoadError(errorReason(err))
     } finally {
       setOrdersLoading(false)
     }
-  }, [addNotification])
+  }, [])
 
   useEffect(() => {
     if (user?.role === 'admin') fetchOrders()
@@ -82,8 +85,8 @@ export default function AdminOrdersPage() {
       const { data } = await api.patch(`/orders/${id}`, { status })
       setOrders(prev => prev.map(o => (o._id === id ? data : o)))
       addNotification('Статус оновлено')
-    } catch {
-      addNotification('Не вдалося оновити статус')
+    } catch (err) {
+      addNotification(errorText(err, 'Не вдалося оновити статус'))
     }
   }
 
@@ -94,8 +97,8 @@ export default function AdminOrdersPage() {
       await api.delete(`/orders/${id}`)
       setOrders(prev => prev.filter(o => o._id !== id))
       addNotification('Замовлення видалено')
-    } catch {
-      addNotification('Не вдалося видалити замовлення')
+    } catch (err) {
+      addNotification(errorText(err, 'Не вдалося видалити замовлення'))
     }
   }
 
@@ -106,8 +109,8 @@ export default function AdminOrdersPage() {
       const { data } = await api.delete(`/orders/${orderId}/products/${productId}`)
       setOrders(prev => prev.map(o => (o._id === orderId ? data : o)))
       addNotification('Товар видалено з замовлення')
-    } catch {
-      addNotification('Не вдалося видалити товар із замовлення')
+    } catch (err) {
+      addNotification(errorText(err, 'Не вдалося видалити товар із замовлення'))
     }
   }
 
@@ -225,6 +228,8 @@ export default function AdminOrdersPage() {
       {/* Loading State */}
       {ordersLoading ? (
         <Spinner className="py-16" label="Завантаження" />
+      ) : loadError ? (
+        <LoadError title="Не вдалося завантажити замовлення" reason={loadError} onRetry={fetchOrders} />
       ) : filteredOrders.length === 0 ? (
         <EmptyState title="Замовлень немає" text={searchTerm ? `За запитом «${searchTerm}» нічого не знайдено.` : undefined} />
       ) : (

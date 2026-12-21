@@ -14,10 +14,16 @@ module.exports = async (req, res, next) => {
     return res.status(401).json({ msg: 'Невірний формат токена' })
   }
 
+  // 1) Розбираємо та валідуємо JWT
+  let decoded
   try {
-    // 1) Розбираємо та валідуємо JWT
-    const decoded = jwt.verify(token, process.env.JWT_SECRET)
+    decoded = jwt.verify(token, process.env.JWT_SECRET)
+  } catch (err) {
+    console.error('Auth middleware: Invalid token', err.message)
+    return res.status(401).json({ msg: 'Сесія закінчилась. Увійдіть ще раз.' })
+  }
 
+  try {
     // 2) Шукаємо користувача в БД — якщо його видалили, токен стає недійсним
     const user = await User.findById(decoded.id)
     if (!user) {
@@ -29,7 +35,8 @@ module.exports = async (req, res, next) => {
     req.user = user
     next()
   } catch (err) {
-    console.error('Auth middleware: Invalid token', err)
-    return res.status(401).json({ msg: 'Невірний або прострочений токен' })
+    // The token is fine but the user could not be read: not a reason to sign out
+    console.error('Auth middleware: user lookup failed', err)
+    return res.status(503).json({ msg: 'База даних тимчасово недоступна. Спробуйте за хвилину.' })
   }
 }

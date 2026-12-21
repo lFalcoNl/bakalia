@@ -9,6 +9,7 @@ import { isValidLocal } from '../utils/phone'
 import { Button } from '../components/ui'
 import { PasswordField, PasswordStrength, MatchHint } from '../components/ui/PasswordField'
 import { passwordIsValid } from '../utils/passwordPolicy'
+import { errorText } from '../utils/errorText'
 
 export default function RegisterPage() {
   const { register } = useContext(AuthContext)
@@ -46,8 +47,7 @@ export default function RegisterPage() {
       addNotification(data.message || data.msg || 'Реєстрація пройшла успішно')
       navigate('/login', { replace: true })
     } catch (err) {
-      const msg = err.response?.data?.message || err.response?.data?.msg || 'Помилка при реєстрації'
-      addNotification(msg)
+      addNotification(errorText(err, 'Не вдалося зареєструватися'))
     }
   }
 

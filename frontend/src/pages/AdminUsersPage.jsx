@@ -6,7 +6,8 @@ import { useNotification } from '../context/NotificationContext'
 import dayjs from 'dayjs'
 import { FiRefreshCw, FiCheck, FiTrash2, FiX, FiDownload, FiKey } from 'react-icons/fi'
 import { useConfirm } from '../hooks/useConfirm'
-import { PageHeader, Spinner, SearchField, IconButton, Button, Pill, SortTh, EmptyState, plural, listVariants, itemVariants } from '../components/ui'
+import { PageHeader, Spinner, SearchField, IconButton, Button, Pill, SortTh, EmptyState, LoadError, plural, listVariants, itemVariants } from '../components/ui'
+import { errorText, errorReason } from '../utils/errorText'
 
 export default function AdminUsersPage() {
   const [users, setUsers] = useState([])
@@ -17,18 +18,20 @@ export default function AdminUsersPage() {
   const { addNotification } = useNotification()
   const [confirm, ConfirmUI] = useConfirm()
 
+  const [loadError, setLoadError] = useState(null)
   const fetchUsers = useCallback(async () => {
     setRefreshing(true)
     try {
       const { data } = await api.get('/users')
       setUsers(data)
-    } catch {
-      addNotification('Помилка завантаження користувачів')
+      setLoadError(null)
+    } catch (err) {
+      setLoadError(errorReason(err))
     } finally {
       setRefreshing(false)
       setLoading(false)
     }
-  }, [addNotification])
+  }, [])
 
   useEffect(() => { fetchUsers() }, [fetchUsers])
 
@@ -82,8 +85,8 @@ export default function AdminUsersPage() {
       const { data } = await api.patch(`/users/${id}/approve`)
       setUsers(us => us.map(u => u._id === data._id ? data : u))
       addNotification('Користувача підтверджено')
-    } catch {
-      addNotification('Не вдалося підтвердити користувача')
+    } catch (err) {
+      addNotification(errorText(err, 'Не вдалося підтвердити користувача'))
     }
   }
   const deleteUser = async (id, role) => {
@@ -99,8 +102,8 @@ export default function AdminUsersPage() {
       await api.delete(`/users/${id}`)
       setUsers(us => us.filter(u => u._id !== id))
       addNotification('Користувача видалено')
-    } catch {
-      addNotification('Не вдалося видалити користувача')
+    } catch (err) {
+      addNotification(errorText(err, 'Не вдалося видалити користувача'))
     }
   }
 
@@ -109,8 +112,8 @@ export default function AdminUsersPage() {
       await api.patch(`/auth/forgot-password/${id}/approve`)
       addNotification('Запит на скидання пароля підтверджено')
       fetchUsers()
-    } catch {
-      addNotification('Не вдалося підтвердити скидання пароля')
+    } catch (err) {
+      addNotification(errorText(err, 'Не вдалося підтвердити скидання пароля'))
     }
   }
   const rejectReset = async id => {
@@ -118,8 +121,8 @@ export default function AdminUsersPage() {
       await api.patch(`/auth/forgot-password/${id}/reject`)
       addNotification('Запит на скидання пароля відхилено')
       fetchUsers()
-    } catch {
-      addNotification('Не вдалося відхилити скидання пароля')
+    } catch (err) {
+      addNotification(errorText(err, 'Не вдалося відхилити скидання пароля'))
     }
   }
   const handleDownloadBackup = async () => {
@@ -150,7 +153,7 @@ export default function AdminUsersPage() {
       window.URL.revokeObjectURL(url)
     } catch (err) {
       console.error('Помилка завантаження резервної копії:', err)
-      addNotification('Помилка завантаження резервної копії')
+      addNotification(errorText(err, 'Не вдалося завантажити резервну копію'))
     }
   }
 
@@ -221,6 +224,8 @@ export default function AdminUsersPage() {
       {/* Loading */}
       {loading ? (
         <Spinner className="py-16" label="Завантаження користувачів" />
+      ) : loadError ? (
+        <LoadError title="Не вдалося завантажити користувачів" reason={loadError} onRetry={fetchUsers} />
       ) : sortedUsers.length === 0 ? (
         <EmptyState title="Нікого не знайдено" text={searchTerm ? `За запитом «${searchTerm}» користувачів немає.` : undefined} />
       ) : (

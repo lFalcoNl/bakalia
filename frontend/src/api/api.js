@@ -1,6 +1,5 @@
 /* global __BACKEND_URL__, __BACKUP_BACKEND_URL__ */
 import axios from 'axios'
-import { notify } from '../utils/notificationService'
 
 const PRIMARY = __BACKEND_URL__
 const BACKUP = __BACKUP_BACKEND_URL__ || ''
@@ -58,15 +57,7 @@ api.interceptors.response.use(
       useBackupForAWhile()
       return api.request({ ...error.config, baseURL: BACKUP, _onBackup: true })
     }
-
-    let msg
-    if (error.code === 'ECONNABORTED' || error.message === 'Network Error') {
-      msg = 'Сервер спить або недоступний. Спробуйте ще раз пізніше.'
-    } else {
-      msg = error.response?.data?.message || error.response?.data?.msg || error.message
-    }
-
-    notify(msg)
+    // Pages show the reason themselves, see utils/errorText.js
     return Promise.reject(error)
   }
 )

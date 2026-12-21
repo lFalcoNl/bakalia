@@ -311,6 +311,15 @@ export function EmptyState({ icon, title, text, children }) {
   )
 }
 
+/* A list that could not be loaded: says why and offers another try */
+export function LoadError({ title, reason, onRetry }) {
+  return (
+    <EmptyState title={title} text={reason}>
+      <Button onClick={onRetry}>Спробувати ще раз</Button>
+    </EmptyState>
+  )
+}
+
 /* ---------------- Sortable table header ---------------- */
 export function SortTh({ label, active, direction, onClick, align = 'left', className = '' }) {
   const asc = direction === 'asc' || direction === 'ascending'

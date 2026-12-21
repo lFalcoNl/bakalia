@@ -2,14 +2,17 @@ import React, { useEffect, useState, useMemo } from 'react'
 import api from '../api/api'
 import { useNavigate } from 'react-router-dom'
 import { FiChevronLeft, FiPrinter } from 'react-icons/fi'
-import { Spinner, SearchField, Button } from '../components/ui'
+import { Spinner, SearchField, Button, LoadError } from '../components/ui'
 import { formatMoney } from '../utils/pricing'
+import { errorReason } from '../utils/errorText'
 
 export default function PrintPage() {
     const navigate = useNavigate()
 
     const [products, setProducts] = useState([])
     const [loading, setLoading] = useState(true)
+    const [loadError, setLoadError] = useState(null)
+    const [attempt, setAttempt] = useState(0)
     const [searchTerm, setSearchTerm] = useState('')
     const [sortConfig, setSortConfig] = useState({
         key: 'category',
@@ -38,6 +41,7 @@ export default function PrintPage() {
     useEffect(() => {
         let isMounted = true
         setLoading(true)
+        setLoadError(null)
 
         api.get('/products')
             .then(({ data }) => {
@@ -45,8 +49,7 @@ export default function PrintPage() {
             })
             .catch((err) => {
                 console.error('Помилка завантаження товарів:', err)
-                // Optional: show user-friendly notification
-                // addNotification?.('Не вдалося завантажити товари')
+                if (isMounted) setLoadError(errorReason(err))
             })
             .finally(() => {
                 if (isMounted) setLoading(false)
@@ -55,7 +58,7 @@ export default function PrintPage() {
         return () => {
             isMounted = false
         }
-    }, [])
+    }, [attempt])
       
 
     const sortedProducts = useMemo(() => {
@@ -155,7 +158,9 @@ export default function PrintPage() {
             </div>
 
             {/* Loading */}
-            {loading ? (
+            {loadError ? (
+                <LoadError title="Не вдалося завантажити товари" reason={loadError} onRetry={() => setAttempt(n => n + 1)} />
+            ) : loading ? (
                 <Spinner className="py-20" label="Завантаження товарів" />
             ) : (
                     <div className="overflow-x-auto surface shadow-card print:shadow-none print:rounded-none">

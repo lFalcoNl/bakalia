@@ -19,12 +19,13 @@ import {
 } from 'react-icons/fi'
 import { useConfirm } from '../hooks/useConfirm'
 import { formatMoney } from '../utils/pricing'
-import { PageHeader, Spinner, SearchField, Button, IconButton, SortTh, EmptyState, plural, spring, longListVariants, longItemVariants } from '../components/ui'
+import { PageHeader, Spinner, SearchField, Button, IconButton, SortTh, EmptyState, LoadError, plural, spring, longListVariants, longItemVariants } from '../components/ui'
 import useProgressiveList from '../hooks/useProgressiveList'
 import useMediaQuery from '../hooks/useMediaQuery'
 import { AdminProductSkeletons } from '../components/ui/Skeletons'
 import { imgProps } from '../utils/img'
 import { getCached, setCached } from '../utils/listCache'
+import { errorText, errorReason } from '../utils/errorText'
 
 export default function AdminProductsPage() {
   const { addNotification } = useNotification()
@@ -55,6 +56,9 @@ export default function AdminProductsPage() {
   const [editForm, setEditForm] = useState({})
   const [editFile, setEditFile] = useState(null)
 
+  // Why the list could not be loaded, while there is nothing to show
+  const [loadError, setLoadError] = useState(null)
+
   // ConfirmModal
   const [confirm, ConfirmUI] = useConfirm()
 
@@ -64,10 +68,10 @@ export default function AdminProductsPage() {
     api
       .get('/products')
       .then(r => mounted && setProducts(r.data))
-      .catch(() => mounted && addNotification('Помилка завантаження товарів'))
+      .catch(err => mounted && setLoadError(errorReason(err)))
       .finally(() => mounted && setProductsLoading(false))
     return () => { mounted = false }
-  }, [addNotification])
+  }, [])
 
   // Refresh products
   const refreshProducts = async () => {
@@ -75,8 +79,10 @@ export default function AdminProductsPage() {
     try {
       const { data } = await api.get('/products')
       setProducts(data)
-    } catch {
-      addNotification('Помилка завантаження товарів')
+      setLoadError(null)
+    } catch (err) {
+      if (products.length) addNotification(errorText(err, 'Не вдалося оновити товари'))
+      else setLoadError(errorReason(err))
     } finally {
       setRefreshing(false)
     }
@@ -129,8 +135,8 @@ export default function AdminProductsPage() {
 
       setFile(null)
       addNotification('Товар додано')
-    } catch {
-      addNotification('Помилка при додаванні')
+    } catch (err) {
+      addNotification(errorText(err, 'Не вдалося додати товар'))
     }
   }
 
@@ -142,8 +148,8 @@ export default function AdminProductsPage() {
       await api.delete(`/products/${id}`)
       setProducts(products.filter(p => p._id !== id))
       addNotification('Товар видалено')
-    } catch {
-      addNotification('Не вдалося видалити товар')
+    } catch (err) {
+      addNotification(errorText(err, 'Не вдалося видалити товар'))
     }
   }
 
@@ -188,8 +194,8 @@ export default function AdminProductsPage() {
       setProducts(products.map(p => (p._id === id ? updated : p)))
       setEditingId(null)
       addNotification('Товар оновлено')
-    } catch {
-      addNotification('Не вдалося оновити товар')
+    } catch (err) {
+      addNotification(errorText(err, 'Не вдалося оновити товар'))
     }
   }
 
@@ -499,6 +505,8 @@ export default function AdminProductsPage() {
       {/* TABLE OR LOADER */}
       {productsLoading ? (
         <AdminProductSkeletons desktop={isDesktop} />
+      ) : loadError ? (
+        <LoadError title="Не вдалося завантажити товари" reason={loadError} onRetry={refreshProducts} />
       ) : displayed.length === 0 ? (
         <EmptyState title="Нічого не знайдено" text={search ? `За запитом «${search}» товарів немає.` : undefined} />
       ) : (
