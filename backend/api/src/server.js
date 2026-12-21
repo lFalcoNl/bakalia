@@ -55,6 +55,15 @@ app.use((req, res, next) => {
 app.use(express.json({ limit: '100kb' }));
 app.use(express.urlencoded({ limit: '100kb', extended: false }));
 connectDB();
+// Requests wait for the database; if it cannot be reached, answer at once with
+// a clear message instead of letting every query time out. The health checks
+// (/ and /api) do not need the database.
+app.use((req, res, next) => {
+  if (req.path === '/' || req.path === '/api') return next();
+  connectDB()
+    .then(ok => ok ? next() : res.status(503).json({ msg: 'База даних тимчасово недоступна. Спробуйте за хвилину.' }))
+    .catch(next);
+});
 
 // Rate limits against password guessing and mass sign-ups / reset spam.
 const limitMsg = { message: 'Забагато спроб. Спробуйте пізніше.' };
