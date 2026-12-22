@@ -6,6 +6,7 @@ import { useNotification } from '../context/NotificationContext'
 import dayjs from 'dayjs'
 import { FiRefreshCw, FiCheck, FiTrash2, FiX, FiDownload, FiKey } from 'react-icons/fi'
 import { useConfirm } from '../hooks/useConfirm'
+import ServerStatus from '../components/ServerStatus'
 import { PageHeader, Spinner, SearchField, IconButton, Button, Pill, SortTh, EmptyState, LoadError, plural, listVariants, itemVariants } from '../components/ui'
 import { errorText, errorReason } from '../utils/errorText'
 
@@ -192,7 +193,12 @@ export default function AdminUsersPage() {
       {/* Header */}
       <PageHeader
         title="Користувачі"
-        subtitle={!loading ? `${users.length} ${plural(users.length, 'користувач', 'користувачі', 'користувачів')}` : ' '}
+        subtitle={
+          <span className="inline-flex flex-wrap items-center gap-x-3 min-h-[1lh]">
+            {!loading && <span>{`${users.length} ${plural(users.length, 'користувач', 'користувачі', 'користувачів')}`}</span>}
+            <ServerStatus />
+          </span>
+        }
         actions={
           <>
             <IconButton label="Завантажити резервну копію" tone="blue" onClick={handleDownloadBackup}>

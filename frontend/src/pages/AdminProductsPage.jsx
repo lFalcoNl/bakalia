@@ -19,6 +19,7 @@ import {
 } from 'react-icons/fi'
 import { useConfirm } from '../hooks/useConfirm'
 import { formatMoney } from '../utils/pricing'
+import ServerStatus from '../components/ServerStatus'
 import { PageHeader, Spinner, SearchField, Button, IconButton, SortTh, EmptyState, LoadError, plural, spring, longListVariants, longItemVariants } from '../components/ui'
 import useProgressiveList from '../hooks/useProgressiveList'
 import useMediaQuery from '../hooks/useMediaQuery'
@@ -297,7 +298,12 @@ export default function AdminProductsPage() {
       {/* HEADER */}
       <PageHeader
         title="Товари"
-        subtitle={!productsLoading ? `${products.length} ${plural(products.length, 'товар', 'товари', 'товарів')}` : ' '}
+        subtitle={
+          <span className="inline-flex flex-wrap items-center gap-x-3 min-h-[1lh]">
+            {!productsLoading && <span>{`${products.length} ${plural(products.length, 'товар', 'товари', 'товарів')}`}</span>}
+            <ServerStatus />
+          </span>
+        }
         actions={
           <>
             <IconButton label="Переглянути друковану таблицю" tone="blue" onClick={() => navigate('/admin/print')}>

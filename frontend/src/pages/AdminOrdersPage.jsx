@@ -19,6 +19,7 @@ import {
 } from 'react-icons/fi'
 import { useConfirm } from '../hooks/useConfirm'
 import { lineTotal, sumLines, formatMoney } from '../utils/pricing'
+import ServerStatus from '../components/ServerStatus'
 import { PageHeader, Spinner, SearchField, IconButton, Pill, EmptyState, LoadError, SegmentedControl, plural, spring, listVariants, itemVariants } from '../components/ui'
 import { errorText, errorReason } from '../utils/errorText'
 
@@ -187,7 +188,12 @@ export default function AdminOrdersPage() {
       {/* Header */}
       <PageHeader
         title="Замовлення"
-        subtitle={!ordersLoading ? `${totalOrders} ${plural(totalOrders, 'замовлення', 'замовлення', 'замовлень')}` : ' '}
+        subtitle={
+          <span className="inline-flex flex-wrap items-center gap-x-3 min-h-[1lh]">
+            {!ordersLoading && <span>{`${totalOrders} ${plural(totalOrders, 'замовлення', 'замовлення', 'замовлень')}`}</span>}
+            <ServerStatus />
+          </span>
+        }
         actions={
           <>
             {/* Toggle All */}

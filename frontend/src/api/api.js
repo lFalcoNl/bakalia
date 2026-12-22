@@ -1,8 +1,9 @@
 /* global __BACKEND_URL__, __BACKUP_BACKEND_URL__ */
 import axios from 'axios'
+import { setServerStatus } from './serverStatus'
 
-const PRIMARY = __BACKEND_URL__
-const BACKUP = __BACKUP_BACKEND_URL__ || ''
+export const PRIMARY = __BACKEND_URL__
+export const BACKUP = __BACKUP_BACKEND_URL__ || ''
 
 // After the main server fails, use the backup for a while before trying it again
 const BACKUP_FOR_MS = 5 * 60 * 1000
@@ -50,13 +51,24 @@ function shouldFailOver(error) {
   return error.code !== 'ECONNABORTED' && error.code !== 'ETIMEDOUT'
 }
 
+// Remember which server answered, for the admin pages
+function reportServer(config, response, error) {
+  if (error && axios.isCancel(error)) return
+  const noServer = !response || [502, 503, 504].includes(response.status)
+  setServerStatus(noServer ? 'down' : config?._onBackup ? 'backup' : 'primary')
+}
+
 api.interceptors.response.use(
-  response => response,
+  response => {
+    reportServer(response.config, response)
+    return response
+  },
   error => {
     if (shouldFailOver(error)) {
       useBackupForAWhile()
       return api.request({ ...error.config, baseURL: BACKUP, _onBackup: true })
     }
+    reportServer(error.config, error.response, error)
     // Pages show the reason themselves, see utils/errorText.js
     return Promise.reject(error)
   }
