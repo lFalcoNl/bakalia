@@ -91,8 +91,14 @@ export default function AdminOrdersPage() {
     }
   }
 
-  const deleteOrder = async id => {
-    const confirmed = await confirm('Видалити замовлення?', 'Підтвердження')
+  const deleteOrder = async order => {
+    const id = order._id
+    const confirmed = await confirm({
+      title: 'Видалити замовлення?',
+      subject: order.userName,
+      detail: `${order.products.length} ${plural(order.products.length, 'товар', 'товари', 'товарів')}, ${formatMoney(computeTotal(order))} ₴`,
+      text: 'Замовлення буде видалено назавжди.',
+    })
     if (!confirmed) return
     try {
       await api.delete(`/orders/${id}`)
@@ -103,8 +109,14 @@ export default function AdminOrdersPage() {
     }
   }
 
-  const removeItem = async (orderId, productId) => {
-    const confirmed = await confirm('Видалити цей товар з замовлення?', 'Підтвердження')
+  const removeItem = async (orderId, item) => {
+    const productId = item.productId
+    const confirmed = await confirm({
+      title: 'Прибрати із замовлення?',
+      subject: item.name,
+      detail: `${item.quantity} шт, ${formatMoney(computeSubtotal(item))} ₴`,
+      confirmLabel: 'Прибрати',
+    })
     if (!confirmed) return
     try {
       const { data } = await api.delete(`/orders/${orderId}/products/${productId}`)
@@ -304,7 +316,7 @@ export default function AdminOrdersPage() {
                       <IconButton size="sm" label={open ? 'Згорнути' : 'Розгорнути'} tone="gold" onClick={() => toggleExpand(o._id)}>
                         <motion.span animate={{ rotate: open ? 180 : 0 }} transition={spring} className="flex"><FiChevronDown size={18} /></motion.span>
                       </IconButton>
-                      <IconButton size="sm" label="Видалити замовлення" tone="red" onClick={() => deleteOrder(o._id)}>
+                      <IconButton size="sm" label="Видалити замовлення" tone="red" onClick={() => deleteOrder(o)}>
                         <FiTrash2 size={16} />
                       </IconButton>
                     </div>
@@ -314,7 +326,7 @@ export default function AdminOrdersPage() {
                     <IconButton size="sm" label={open ? 'Згорнути' : 'Розгорнути'} tone="gold" onClick={() => toggleExpand(o._id)}>
                       <motion.span animate={{ rotate: open ? 180 : 0 }} transition={spring} className="flex"><FiChevronDown size={18} /></motion.span>
                     </IconButton>
-                    <IconButton size="sm" label="Видалити замовлення" tone="red" onClick={() => deleteOrder(o._id)}>
+                    <IconButton size="sm" label="Видалити замовлення" tone="red" onClick={() => deleteOrder(o)}>
                       <FiTrash2 size={16} />
                     </IconButton>
                   </div>
@@ -345,7 +357,7 @@ export default function AdminOrdersPage() {
                                 {p.quantity} × {formatMoney(p.price ?? 0)} ₴
                               </div>
                             </div>
-                            <IconButton size="sm" label="Видалити товар із замовлення" tone="red" onClick={() => removeItem(o._id, p.productId)}>
+                            <IconButton size="sm" label="Видалити товар із замовлення" tone="red" onClick={() => removeItem(o._id, p)}>
                               <FiTrash2 size={15} />
                             </IconButton>
                           </li>

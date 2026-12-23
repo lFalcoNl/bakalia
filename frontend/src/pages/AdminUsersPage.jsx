@@ -90,13 +90,19 @@ export default function AdminUsersPage() {
       addNotification(errorText(err, 'Не вдалося підтвердити користувача'))
     }
   }
-  const deleteUser = async (id, role) => {
-    if (role === 'admin') {
+  const deleteUser = async u => {
+    const id = u._id
+    if (u.role === 'admin') {
       addNotification('Неможливо видалити адміністратора')
       return
     }
 
-    const confirmed = await confirm('Видалити користувача?', 'Підтвердження')
+    const confirmed = await confirm({
+      title: 'Видалити користувача?',
+      subject: u.surname,
+      detail: u.phone,
+      text: 'Обліковий запис буде видалено назавжди.',
+    })
     if (!confirmed) return
 
     try {
@@ -181,7 +187,7 @@ export default function AdminUsersPage() {
         </Button>
       )}
       {u.role !== 'admin' && (
-        <IconButton size="sm" tone="red" label="Видалити користувача" onClick={() => deleteUser(u._id, u.role)}>
+        <IconButton size="sm" tone="red" label="Видалити користувача" onClick={() => deleteUser(u)}>
           <FiTrash2 size={16} />
         </IconButton>
       )}

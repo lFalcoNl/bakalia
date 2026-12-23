@@ -142,8 +142,15 @@ export default function AdminProductsPage() {
   }
 
   // Delete a product
-  const deleteProduct = async id => {
-    const confirmed = await confirm('Видалити товар?', 'Підтвердження')
+  const deleteProduct = async product => {
+    const id = product._id
+    const confirmed = await confirm({
+      title: 'Видалити товар?',
+      photos: [product.image],
+      subject: product.name,
+      detail: Number(product.price) > 0 ? `${formatMoney(product.price)} ₴` : undefined,
+      text: 'Товар зникне з магазину назавжди.',
+    })
     if (!confirmed) return
     try {
       await api.delete(`/products/${id}`)
@@ -273,7 +280,7 @@ export default function AdminProductsPage() {
         <IconButton label="Редагувати" tone="blue" size="sm" onClick={() => startEdit(p)}>
           <FiEdit2 size={16} />
         </IconButton>
-        <IconButton label="Видалити" tone="red" size="sm" onClick={() => deleteProduct(p._id)}>
+        <IconButton label="Видалити" tone="red" size="sm" onClick={() => deleteProduct(p)}>
           <FiTrash2 size={16} />
         </IconButton>
       </>

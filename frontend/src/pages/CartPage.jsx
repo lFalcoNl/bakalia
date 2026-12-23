@@ -80,7 +80,7 @@ export default function CartPage() {
       return
     }
     if (!cart.length) {
-      addNotification('Ваша корзина порожня')
+      addNotification('Ваш кошик порожній')
       return
     }
     if (totalPrice < MIN_TOTAL) {
@@ -142,7 +142,15 @@ export default function CartPage() {
   }
 
   const clearAll = async () => {
-    const confirmed = await confirm('Очистити корзину?', 'Підтвердження')
+    const confirmed = await confirm({
+      title: 'Очистити кошик?',
+      photos: cart.map(item => (item.product ?? item.productId)?.image),
+      subject: cart.length === 1
+        ? (cart[0].product ?? cart[0].productId)?.name
+        : `${cart.length} ${plural(cart.length, 'товар', 'товари', 'товарів')}`,
+      detail: `${formatMoney(totalPrice)} ₴`,
+      confirmLabel: 'Очистити',
+    })
     if (confirmed) clearCart()
   }
 
@@ -239,14 +247,20 @@ export default function CartPage() {
                         size="sm"
                         className="self-start sm:self-center sm:order-last"
                         onClick={async () => {
-                          const confirmed = await confirm('Видалити товар з корзини?', 'Підтвердження')
+                          const confirmed = await confirm({
+                            title: 'Прибрати з кошика?',
+                            photos: [product.image],
+                            subject: product.name,
+                            detail: `${quantity} шт, ${formatMoney(line)} ₴`,
+                            confirmLabel: 'Прибрати',
+                          })
                           if (confirmed) removeItem(id)
                         }}
                       >
                         <FiTrash2 size={17} />
                       </IconButton>
 
-                      <div className="col-span-2 sm:col-span-1 flex items-center justify-between sm:justify-end gap-4">
+                      <div className="col-span-2 sm:col-span-1 flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-end gap-2 sm:gap-4">
                         <Stepper
                           size="sm"
                           min={product.minOrder || 1}
@@ -263,7 +277,7 @@ export default function CartPage() {
                           key={line}
                           initial={{ opacity: 0.5 }}
                           animate={{ opacity: 1 }}
-                          className="min-w-[84px] text-right text-headline tabular"
+                          className="sm:min-w-[84px] text-right text-headline tabular whitespace-nowrap"
                         >
                           {formatMoney(line)} ₴
                         </motion.span>
@@ -357,7 +371,7 @@ export default function CartPage() {
                   size="lg"
                   onClick={handleConfirm}
                   disabled={loading || belowMin}
-                  className="flex-1 lg:flex-none lg:w-full"
+                  className="flex-1 min-w-0 !px-2 lg:flex-none lg:w-full"
                 >
                   {loading ? 'Оформляємо…' : 'Оформити замовлення'}
                 </Button>
@@ -365,8 +379,8 @@ export default function CartPage() {
                   size="lg"
                   variant="gray"
                   onClick={clearAll}
-                  className="lg:w-full px-4"
-                  aria-label="Очистити корзину"
+                  className="flex-shrink-0 lg:w-full !px-4"
+                  aria-label="Очистити кошик"
                 >
                   <FiTrash2 className="lg:hidden" size={18} />
                   <span className="hidden lg:inline">Очистити кошик</span>

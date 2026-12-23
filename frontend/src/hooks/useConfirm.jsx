@@ -1,38 +1,25 @@
 import { useState } from 'react'
-import AlertModal from '../components/AlertModal'
+import ConfirmDialog from '../components/ConfirmDialog'
 
+// const [confirm, ConfirmUI] = useConfirm()
+// if (await confirm({ title, subject, detail, photos, text, confirmLabel })) { ... }
 export function useConfirm() {
-    const [modal, setModal] = useState({
-        open: false,
-        message: '',
-        title: '',
-        resolve: null,
-    })
+    const [dialog, setDialog] = useState({ open: false, options: {}, resolve: null })
 
-    const confirm = (message, title = 'Підтвердження') => {
-        return new Promise((resolve) => {
-            setModal({ open: true, message, title, resolve })
-        })
-    }
+    const confirm = options =>
+        new Promise(resolve => setDialog({ open: true, options, resolve }))
 
-    const handleConfirm = () => {
-        modal.resolve(true)
-        setModal((prev) => ({ ...prev, open: false }))
-    }
-
-    const handleCancel = () => {
-        modal.resolve(false)
-        setModal((prev) => ({ ...prev, open: false }))
+    const answer = value => {
+        dialog.resolve?.(value)
+        setDialog(prev => ({ ...prev, open: false }))
     }
 
     const ConfirmUI = (
-        <AlertModal
-            isOpen={modal.open}
-            title={modal.title}
-            message={modal.message}
-            onClose={handleCancel}
-            onConfirm={handleConfirm}
-            confirmMode
+        <ConfirmDialog
+            {...dialog.options}
+            isOpen={dialog.open}
+            onClose={() => answer(false)}
+            onConfirm={() => answer(true)}
         />
     )
 
